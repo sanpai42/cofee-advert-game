@@ -291,7 +291,14 @@ export function buildProps(state, spriteScale = 2.5) {
   add(SWINGS.y, (SWINGS.x1 + SWINGS.x2) / 2, SWINGS.y - 30, (SWINGS.x2 - SWINGS.x1) / 2 + 90, (ctx, t) => drawSwingFrame(ctx, t, state));
   addStatic(DOME.y + DOME.r * 0.35, DOME.x, DOME.y - 20, DOME.r + 70, drawDome);
   add(SEESAW.y + 6, SEESAW.x, SEESAW.y - 20, SEESAW.len / 2 + 60, (ctx) => drawSeesaw(ctx, state.seesawTilt));
-  addStatic(COURT.hoopY, COURT.hoopX, COURT.hoopY - 40, 120, drawHoop);
+  addStatic(COURT.hoopY, COURT.hoopX, COURT.hoopY - 40, 120, drawHoop, (ctx, sp) => {
+    // See-through while Latte walks behind the backboard, like a canopy.
+    const p = state.player;
+    const behind = p && Math.abs(p.x - COURT.hoopX) < 56 && p.y < COURT.hoopY && p.y > COURT.hoopY - 80;
+    if (behind) ctx.globalAlpha = 0.45;
+    stamp(ctx, sp);
+    ctx.globalAlpha = 1;
+  });
   add(MERRY.y + 10, MERRY.x, MERRY.y - 10, MERRY.r + 60, (ctx) => drawMerry(ctx, state.merryAngle));
   add(FOUNTAIN.y + 6, FOUNTAIN.x, FOUNTAIN.y - 20, FOUNTAIN.r + 60, (ctx, t) => drawFountain(ctx, t));
   const ph = PLAYHOUSE;

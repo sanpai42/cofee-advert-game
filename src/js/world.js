@@ -91,8 +91,9 @@ export const SOLIDS = [
   ...SWINGS.posts.map((x) => ({ type: 'circle', x, y: SWINGS.y, r: 9 })),
   { type: 'circle', x: DOME.x, y: DOME.y, r: DOME.r, blocksSight: true, sprite: domeSprite },
   { type: 'rect', x: SEESAW.x - SEESAW.len / 2, y: SEESAW.y - 7, w: SEESAW.len, h: 14 },
+  // The hoop: only its pole stands on the ground. The backboard is up in
+  // the air, so you walk under it (like a tree's canopy).
   { type: 'circle', x: COURT.hoopX, y: COURT.hoopY - 6, r: 8 },
-  { type: 'rect', x: COURT.hoopX - 46, y: COURT.hoopY - 22, w: 92, h: 9 },
   { type: 'circle', x: MERRY.x, y: MERRY.y, r: MERRY.r, blocksSight: false },
   { type: 'circle', x: FOUNTAIN.x, y: FOUNTAIN.y, r: FOUNTAIN.r },
   { type: 'rect', ...PLAYHOUSE, blocksSight: true, sprite: houseSprite },
