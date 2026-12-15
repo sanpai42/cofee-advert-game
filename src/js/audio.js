@@ -18,7 +18,8 @@ export class Audio {
 
   unlock() {
     if (this.ctx) {
-      if (this.ctx.state === 'suspended') this.ctx.resume();
+      // iOS reports 'interrupted' after a call or an app switch.
+      if (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted') this.ctx.resume();
       return;
     }
     const AC = window.AudioContext || window.webkitAudioContext;

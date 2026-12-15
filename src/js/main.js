@@ -150,6 +150,17 @@ function restart() {
 
 const input = new Input(canvas, $('#joy'), $('#knob'), hud.bonk);
 
+// Mobile browsers only let audio start from a gesture they count as
+// "activation": the finger lifting (pointerup / touchend), a click or a
+// key, never the touch going down. The game reacts on pointerdown (and
+// cancels the click that would follow), so every such gesture retries.
+// They stay on for the whole session: iOS can suspend audio again later (a
+// call, a trip to another app), and resuming only works inside a gesture.
+// unlock() does nothing while audio is running.
+for (const ev of ['pointerup', 'touchend', 'click', 'keydown']) {
+  window.addEventListener(ev, () => { if (!paused) audio.unlock(); }, true);
+}
+
 input.on('first', () => {
   audio.unlock();
   audio.startMusic();
