@@ -14,7 +14,7 @@ import { Endcard } from './endcard.js';
 import { paintGround, buildProps } from './render.js';
 import { createStudents, updateStudents, drawStudent, remaining, bonkable, bonk, sortKey, stun } from './students.js';
 import { Interactions } from './interact.js';
-import { SIGHT_BLOCKERS, SOLIDS, PLAYER_START, SWINGS, SEESAW, SLIDE, MERRY, bushAt } from './world.js';
+import { SIGHT_BLOCKERS, SOLIDS, PLAYER_START, SWINGS, SEESAW, SLIDE, MERRY, COURT, bushAt } from './world.js';
 import { findPath } from './pathfind.js';
 import * as ad from './ad.js';
 import { Quality, weakDevice } from './quality.js';
@@ -811,6 +811,7 @@ function render(t) {
 
   drawGroundMarkers(t);
   drawDigSpot(t);
+  drawCourtBall(t);
 
   // Depth-sorted scene
   const items = drawList;
@@ -964,6 +965,32 @@ function drawUseHints(t) {
 }
 
 // The buried coin in the sandbox: an X with a twinkle.
+// The basketball, resting at the free-throw spot whenever a shot is ready
+// and the hoop kid isn't dribbling it, so the SHOOT! spot has a ball to
+// pick up. It gives a little bounce now and then to catch the eye.
+let hoopItem = null;
+function drawCourtBall(t) {
+  if (game.phase === 'end') return;
+  hoopItem = hoopItem || interactions.items.find((i) => i.id === 'hoop');
+  if (!hoopItem || interactions.active?.item === hoopItem || !interactions.ready(hoopItem)) return;
+  if (students.some((s) => s.activity === 'hoop' && s.state === 'idle')) return;
+  const x = COURT.hoopX + 14, y = COURT.y + 136;
+  const k = (t * 0.6) % 1;
+  const hop = k < 0.25 ? Math.sin((k / 0.25) * Math.PI) * 7 : 0;
+  ctx.fillStyle = 'rgba(20, 60, 30, 0.25)';
+  ctx.beginPath(); ctx.ellipse(x, y + 1, 6.5 - hop * 0.3, 2.6, 0, 0, TAU); ctx.fill();
+  const by = y - 6 - hop;
+  ctx.fillStyle = '#ff8a3d';
+  ctx.beginPath(); ctx.arc(x, by, 6.5, 0, TAU); ctx.fill();
+  ctx.strokeStyle = '#a0461a';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.arc(x, by, 6.5, 0, TAU);
+  ctx.moveTo(x - 6.5, by); ctx.lineTo(x + 6.5, by);
+  ctx.moveTo(x, by - 6.5); ctx.lineTo(x, by + 6.5);
+  ctx.stroke();
+}
+
 function drawDigSpot(t) {
   const d = scene.digSpot;
   if (!d || scene.time < d.readyAt || game.phase === 'end') return;
