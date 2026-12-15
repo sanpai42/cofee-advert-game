@@ -379,6 +379,30 @@ button {
 }
 .hint p { margin: 0; font-size: 14px; line-height: 1.35; }
 .hint b { color: var(--yellow6); }
+/* Keyboard controls: shown everywhere except touch-only devices (phones),
+   which have no arrow keys. */
+.hint-keys { margin-top: 6px !important; font-size: 12px !important; color: rgba(255, 255, 255, 0.85); }
+@media (hover: none) and (pointer: coarse) { .hint-keys { display: none; } }
+@media not all and (hover: none) and (pointer: coarse) { .hint { width: min(380px, calc(100% - 40px)); } }
+.hint kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  margin: 0 1px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-bottom-width: 2px;
+  font: 800 10px/1 var(--font);
+  color: #fff;
+  vertical-align: -3px;
+}
+.hint kbd svg { width: 8px; height: 8px; fill: currentColor; }
+.hint kbd.down svg { transform: rotate(180deg); }
+.hint kbd.left svg { transform: rotate(-90deg); }
+.hint kbd.right svg { transform: rotate(90deg); }
 .hint.is-gone { opacity: 0; transform: translate(-50%, 10px); }
 .hint-hand {
   position: absolute;
