@@ -364,57 +364,113 @@ button {
 
 /* ------------------------------------------------------------------ hint, toast */
 
-.hint {
+/* The opening quest card: a comic-book panel. Ink outlines, hard offset
+   shadows, halftone dots, a starburst tag and a skewed punchy title. */
+.quest {
   position: absolute;
-  left: 50%;
-  bottom: calc(150px + var(--sab));
-  transform: translateX(-50%);
-  width: min(300px, calc(100% - 40px));
-  padding: 12px 14px 12px 64px;
-  border-radius: 16px;
-  background: rgba(2, 58, 30, 0.88);
-  border: 2px solid rgba(255, 255, 255, 0.85);
-  pointer-events: none;
-  transition: opacity 0.35s, transform 0.35s;
-}
-.hint p { margin: 0; font-size: 14px; line-height: 1.35; }
-.hint b { color: var(--yellow6); }
-/* Keyboard controls: shown everywhere except touch-only devices (phones),
-   which have no arrow keys. */
-.hint-keys { margin-top: 6px !important; font-size: 12px !important; color: rgba(255, 255, 255, 0.85); }
-@media (hover: none) and (pointer: coarse) { .hint-keys { display: none; } }
-@media not all and (hover: none) and (pointer: coarse) { .hint { width: min(380px, calc(100% - 40px)); } }
-.hint kbd {
-  display: inline-grid;
+  inset: 0;
+  display: grid;
   place-items: center;
-  min-width: 18px;
-  height: 18px;
-  margin: 0 1px;
-  padding: 0 4px;
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.14);
-  border: 1px solid rgba(255, 255, 255, 0.55);
-  border-bottom-width: 2px;
-  font: 800 10px/1 var(--font);
-  color: #fff;
-  vertical-align: -3px;
+  padding: calc(70px + var(--sat)) 16px calc(24px + var(--sab));
+  pointer-events: none; /* the first tap goes straight to the game */
+  transition: visibility 0s 0.6s;
 }
-.hint kbd svg { width: 8px; height: 8px; fill: currentColor; }
-.hint kbd.down svg { transform: rotate(180deg); }
-.hint kbd.left svg { transform: rotate(-90deg); }
-.hint kbd.right svg { transform: rotate(90deg); }
-.hint.is-gone { opacity: 0; transform: translate(-50%, 10px); }
-.hint-hand {
+/* The dimmed, halftone backdrop; it fades on its own while the card flies. */
+.quest::before {
+  content: '';
   position: absolute;
-  left: 14px;
-  top: 50%;
-  width: 38px;
-  height: 38px;
-  margin-top: -19px;
-  border-radius: 50%;
-  border: 2px dashed rgba(255, 255, 255, 0.6);
+  inset: 0;
+  background:
+    radial-gradient(rgba(0, 0, 0, 0.22) 1.3px, transparent 1.7px) 0 0 / 9px 9px,
+    rgba(2, 30, 14, 0.5);
+  transition: opacity 0.35s;
 }
-.hint-dot {
+.quest-card {
+  position: relative;
+  width: min(370px, 100%);
+  padding: 30px 20px 20px;
+  border-radius: 6px;
+  background:
+    radial-gradient(rgba(245, 205, 71, 0.35) 1.2px, transparent 1.6px) 0 0 / 7px 7px,
+    #fffbea;
+  border: 4px solid var(--ink);
+  box-shadow: 8px 8px 0 var(--ink);
+  color: var(--ink);
+  text-align: center;
+  transform: rotate(-1.5deg);
+  animation: quest-in 0.5s cubic-bezier(0.22, 1.6, 0.36, 1) both;
+}
+.quest-burst {
+  position: absolute;
+  top: -36px;
+  left: -26px;
+  display: grid;
+  place-items: center;
+  width: 140px;
+  height: 82px;
+  background: var(--red5);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 0.01em;
+  transform: rotate(-12deg);
+  /* A starburst, outlined in ink with a drop-shadow pair. */
+  clip-path: polygon(50% 0, 60% 22%, 82% 6%, 78% 32%, 100% 30%, 84% 50%, 100% 70%, 78% 68%, 82% 94%, 60% 78%, 50% 100%, 40% 78%, 18% 94%, 22% 68%, 0 70%, 16% 50%, 0 30%, 22% 32%, 18% 6%, 40% 22%);
+  filter: drop-shadow(2px 0 0 var(--ink)) drop-shadow(-2px 0 0 var(--ink)) drop-shadow(0 2px 0 var(--ink)) drop-shadow(0 -2px 0 var(--ink));
+  animation: burst-wobble 1.2s ease-in-out infinite alternate;
+}
+.quest-title {
+  margin: 0 0 12px;
+  font-size: clamp(30px, 9vw, 40px);
+  font-weight: 900;
+  font-style: italic;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+  color: var(--yellow6);
+  -webkit-text-stroke: 2px var(--ink);
+  paint-order: stroke fill;
+  text-shadow: 3px 3px 0 var(--ink);
+  transform: skewX(-6deg);
+}
+.quest-brief {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  background: var(--yellow6);
+  border: 3px solid var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: left;
+}
+.quest-brief b { font-weight: 900; color: #c2271b; }
+.quest-panels { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.quest-panel {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 6px;
+  min-height: 92px;
+  padding: 10px 6px;
+  background:
+    radial-gradient(rgba(5, 165, 87, 0.28) 1.2px, transparent 1.6px) 0 0 / 6px 6px,
+    #e9f8ef;
+  border: 3px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.quest-panel b { font-weight: 900; color: var(--primary8); }
+.quest .hint-hand {
+  position: relative;
+  display: block;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 2px dashed rgba(38, 38, 38, 0.45);
+}
+.quest .hint-dot {
   position: absolute;
   left: 50%;
   top: 50%;
@@ -422,8 +478,82 @@ button {
   height: 16px;
   margin: -8px 0 0 -8px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--ink);
   animation: drag 1.6s ease-in-out infinite;
+}
+.quest-hammer svg { display: block; width: 44px; height: 44px; animation: hammer-tap 0.9s ease-in-out infinite; transform-origin: 70% 80%; }
+.quest-go {
+  display: inline-block;
+  margin: 16px 0 0;
+  padding: 7px 18px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  animation: go-pulse 0.8s ease-in-out infinite alternate;
+}
+/* Keyboard controls: shown everywhere except touch-only devices (phones),
+   which have no arrow keys. */
+.hint-keys { margin: 12px 0 0; font-size: 12px; font-weight: 600; color: rgba(38, 38, 38, 0.8); }
+@media (hover: none) and (pointer: coarse) { .hint-keys { display: none; } }
+.hint-keys kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  margin: 0 1px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: #fff;
+  border: 1.5px solid var(--ink);
+  border-bottom-width: 3px;
+  font: 800 10px/1 var(--font);
+  color: var(--ink);
+  vertical-align: -3px;
+}
+.hint-keys kbd svg { width: 8px; height: 8px; fill: currentColor; }
+.hint-keys kbd.down svg { transform: rotate(180deg); }
+.hint-keys kbd.left svg { transform: rotate(-90deg); }
+.hint-keys kbd.right svg { transform: rotate(90deg); }
+
+/* Dismissed: a squash, then the card spins into the "left" counter. */
+.quest.is-gone { visibility: hidden; }
+.quest.is-gone::before { opacity: 0; }
+.quest.is-gone .quest-card { animation: quest-out 0.55s cubic-bezier(0.55, 0, 0.75, 0.2) forwards; }
+
+@keyframes quest-in { from { transform: rotate(-8deg) scale(0.5); opacity: 0; } }
+@keyframes quest-out {
+  0% { transform: rotate(-1.5deg) scale(1); }
+  25% { transform: rotate(2deg) scale(1.08, 0.94); }
+  100% { transform: translate(-36vw, -44vh) rotate(-24deg) scale(0.06); opacity: 0; }
+}
+@keyframes burst-wobble { to { transform: rotate(-6deg) scale(1.06); } }
+@keyframes hammer-tap { 50% { transform: rotate(-22deg); } }
+@keyframes go-pulse { to { transform: scale(1.07); } }
+
+/* Big screens (desktop, tablets): a bigger card. */
+@media (min-width: 700px) and (min-height: 700px) {
+  .quest-card { width: 480px; padding: 38px 28px 26px; }
+  .quest-title { font-size: 50px; }
+  .quest-brief { font-size: 18px; padding: 12px 16px; }
+  .quest-panel { min-height: 116px; font-size: 16px; }
+  .quest-hammer svg, .quest .hint-hand { width: 52px; height: 52px; }
+  .hint-keys { font-size: 14px; }
+  .quest-go { font-size: 18px; padding: 9px 24px; }
+}
+
+/* Short landscape screens: a wider, flatter card. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .quest { padding-top: calc(60px + var(--sat)); padding-bottom: calc(12px + var(--sab)); }
+  .quest-card { width: min(560px, 100%); padding: 22px 18px 14px; }
+  .quest-title { font-size: 28px; margin-bottom: 8px; }
+  .quest-brief { font-size: 13px; padding: 7px 10px; margin-bottom: 10px; }
+  .quest-panel { min-height: 0; display: flex; justify-content: center; align-items: center; gap: 10px; padding: 6px; }
+  .quest-hammer svg, .quest .hint-hand { width: 32px; height: 32px; }
+  .quest-go { margin-top: 10px; }
 }
 
 .toast {
@@ -733,7 +863,6 @@ button {
   .ec-ctas { grid-area: ctas; flex-direction: row; margin-top: 10px; }
   .ec-ctas .btn { flex: 1; }
   .ec-replay { grid-area: replay; margin-top: 4px; }
-  .hint { bottom: calc(24px + var(--sab)); }
 }
 
 /* ------------------------------------------------------------------ motion */

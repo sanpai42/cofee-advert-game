@@ -48,10 +48,26 @@
       <span>BONK!</span>
     </button>
 
-    <div id="hint" class="hint" aria-hidden="true">
-      <div class="hint-hand"><span class="hint-dot"></span></div>
-      <p><b>Drag</b> to chase the fee dodgers<br />Stay close to auto-<b>BONK!</b></p>
-      <p class="hint-keys">or <kbd class="up"><svg viewBox="0 0 10 10"><path d="M5 2 9 7H1z"/></svg></kbd><kbd class="left"><svg viewBox="0 0 10 10"><path d="M5 2 9 7H1z"/></svg></kbd><kbd class="down"><svg viewBox="0 0 10 10"><path d="M5 2 9 7H1z"/></svg></kbd><kbd class="right"><svg viewBox="0 0 10 10"><path d="M5 2 9 7H1z"/></svg></kbd> / <kbd>WASD</kbd> to move, <kbd>Space</kbd> to bonk</p>
+    <!-- The opening quest card, comic-book style. Any tap or key dismisses it
+         (main.js adds .is-gone), and it flies into the "left" counter. -->
+    <div id="hint" class="quest" role="dialog" aria-label="Your quest">
+      <div class="quest-card">
+        <span class="quest-burst">New quest!</span>
+        <h1 class="quest-title">Collect the unpaid fees!</h1>
+        <p class="quest-brief"><b>10 students</b> are dodging their fees. Chase them down and <b>BONK!</b> every last one before the clock runs out.</p>
+        <div class="quest-panels">
+          <div class="quest-panel">
+            <span class="hint-hand"><span class="hint-dot"></span></span>
+            <span><b>Drag</b> to chase</span>
+          </div>
+          <div class="quest-panel">
+            <span class="quest-hammer"><svg viewBox="0 0 64 64" aria-hidden="true"><g transform="rotate(-35 32 32)"><rect x="29" y="26" width="6" height="30" rx="2" fill="#b77b43"/><rect x="16" y="10" width="32" height="20" rx="5" fill="#f6655a"/><ellipse cx="16" cy="20" rx="5" ry="11" fill="#fdf3d3"/><ellipse cx="48" cy="20" rx="5" ry="11" fill="#fdf3d3"/></g></svg></span>
+            <span>Get close to auto-<b>BONK!</b></span>
+          </div>
+        </div>
+        <p class="hint-keys">or <kbd class="up"><svg viewBox="0 0 10 10"><path d="M5 2 9 7H1z"/></svg></kbd><kbd class="left"><svg viewBox="0 0 10 10"><path d="M5 2 9 7H1z"/></svg></kbd><kbd class="down"><svg viewBox="0 0 10 10"><path d="M5 2 9 7H1z"/></svg></kbd><kbd class="right"><svg viewBox="0 0 10 10"><path d="M5 2 9 7H1z"/></svg></kbd> / <kbd>WASD</kbd> to move, <kbd>Space</kbd> to bonk</p>
+        <p class="quest-go">Tap to start!</p>
+      </div>
     </div>
 
     <div id="toast" class="toast" role="status"></div>

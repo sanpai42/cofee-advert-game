@@ -165,6 +165,8 @@ input.on('first', () => {
   audio.unlock();
   audio.startMusic();
   hud.hint.classList.add('is-gone');
+  // The quest card flies off; a comic shout kicks off the chase.
+  setTimeout(() => fx.word("LET'S GO!", player.x, player.y - 70, { color: C.yellow6, size: 1.2 }), 250);
   ad.track('first_interaction');
 });
 
