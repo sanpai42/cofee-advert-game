@@ -110,8 +110,13 @@ frame as `postMessage({ source: 'cofee-playable', event, ... })`.
   Check with `ROUNDS=8 node scripts/playtest.mjs` and
   `FOG=1 ROUNDS=8 node scripts/playtest.mjs` after changing any tunable in
   `src/js/config.js`.
-- **Score:** a small ★ bubble under the counter, and on the end screen with
-  your best (kept in localStorage when the ad network allows it).
+- **Score:** a small ★ bubble under the counter. The end screen shows a
+  scoreboard: this run's score and finish time, then the high score and its
+  time. Returning players see the high score on the quest card. The record is
+  kept in localStorage when the ad network allows it.
+- **Tie-break:** two runs on the same score are split by finish time, kept to
+  the millisecond (`42.317s`). Only a win has a finish time. The time is game
+  time, so it advances in frame steps (about 17 ms at 60 fps).
 
   | Source | Points | The trade-off |
   |---|---|---|

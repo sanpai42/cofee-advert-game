@@ -495,6 +495,23 @@ button {
   letter-spacing: 0.04em;
   animation: go-pulse 0.8s ease-in-out infinite alternate;
 }
+.quest-best {
+  margin: 14px auto 0;
+  width: fit-content;
+  padding: 4px 12px;
+  border: 3px solid var(--ink);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 3px 3px 0 var(--ink);
+  font-size: 14px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  rotate: 1deg;
+}
+.quest-best span { margin-right: 6px; font-size: 11px; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase; color: #c2271b; }
+.quest-best i { margin-left: 6px; font-style: normal; font-weight: 700; color: var(--muted); }
+.quest-best[hidden] { display: none; }
 /* Keyboard controls: shown everywhere except touch-only devices (phones),
    which have no arrow keys. */
 .hint-keys { margin: 12px 0 0; font-size: 12px; font-weight: 600; color: rgba(38, 38, 38, 0.8); }
@@ -636,19 +653,49 @@ button {
 }
 .ec-result b { color: var(--yellow6); }
 .ec-score {
-  margin: 6px 0 0;
-  padding: 3px 12px;
-  border-radius: 999px;
-  background: rgba(255, 204, 51, 0.16);
-  border: 1.5px solid rgba(255, 204, 51, 0.55);
-  font-size: 13px;
-  font-weight: 800;
+  position: relative;
+  width: min(100%, 290px);
+  margin: 10px 0 0;
+  padding: 8px 14px 6px;
+  border-radius: 14px;
+  z-index: 1; /* above the hero's floating hearts */
+  background: linear-gradient(rgba(255, 204, 51, 0.12), rgba(255, 204, 51, 0.12)), var(--primary9);
+  border: 2px solid rgba(255, 204, 51, 0.6);
   font-variant-numeric: tabular-nums;
   color: #fff;
 }
-.ec-score .ec-star, .ec-score b { color: var(--yellow6); }
-.ec-score em { font-style: normal; font-weight: 700; opacity: 0.75; margin-left: 4px; font-size: 12px; }
-.ec-score em.is-best { opacity: 1; color: var(--yellow6); animation: throb 0.6s ease-in-out infinite alternate; }
+.ec-score.is-new { padding-top: 14px; border-color: var(--yellow6); box-shadow: 0 0 18px rgba(245, 205, 71, 0.35); }
+.ec-row {
+  display: grid;
+  grid-template-columns: 1fr auto 64px;
+  align-items: baseline;
+  column-gap: 10px;
+  margin: 0;
+}
+.ec-row + .ec-row { margin-top: 4px; padding-top: 4px; border-top: 1px dashed rgba(255, 204, 51, 0.35); }
+.ec-row span { text-align: left; font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.8; }
+.ec-row b { font-size: 22px; font-weight: 900; line-height: 1.1; color: var(--yellow6); }
+.ec-row i { text-align: right; font-style: normal; font-size: 12px; font-weight: 700; opacity: 0.8; }
+.ec-row.is-high span { opacity: 1; color: var(--yellow6); }
+.ec-row.is-high b { font-size: 18px; color: #fff; }
+.ec-new {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  margin: 0;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--yellow6);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  translate: -50% 0;
+  rotate: -3deg;
+  animation: throb 0.6s ease-in-out infinite alternate;
+}
+.ec-new span { font-weight: 700; }
 
 .ec-hero { position: relative; margin: 4px 0 -4px; }
 .ec-latte { width: 168px; height: auto; display: block; overflow: visible; }
@@ -849,7 +896,10 @@ button {
   .ec-hero { margin: 0; }
   .ec-brand svg { width: 104px; }
   .ec-result { margin-top: 2px; font-size: 12px; }
-  .ec-score { grid-area: score; margin-top: 0; padding: 2px 10px; font-size: 12px; }
+  .ec-score { grid-area: score; margin-top: 0; padding: 4px 12px 3px; }
+  .ec-score.is-new { padding-top: 10px; }
+  .ec-row b { font-size: 17px; }
+  .ec-row.is-high b { font-size: 15px; }
   .mock { min-height: 96px; padding: 8px 10px; }
   .ec-copy span { display: none; }
   .ec-panel { gap: 6px; padding-top: 8px; }

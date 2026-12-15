@@ -6,7 +6,7 @@ import { Camera } from './camera.js';
 import { lineOfSight } from './collision.js';
 import { Fog } from './fog.js';
 import { FX, hitWord, ZAP } from './fx.js';
-import { Score, formatScore } from './score.js';
+import { Score, formatScore, formatTime } from './score.js';
 import { Audio } from './audio.js';
 import { Input } from './input.js';
 import { Player } from './player.js';
@@ -62,6 +62,7 @@ const hud = {
   score: $('#score'),
   scoreDelta: $('#scoredelta'),
   hint: $('#hint'),
+  questBest: $('#questbest'),
   toast: $('#toast')
 };
 
@@ -75,6 +76,11 @@ const endcard = new Endcard($('#endcard'), {
 let students = [];
 let game = null;
 const score = new Score();
+// Returning players see the record to beat on the quest card.
+if (score.best > 0) {
+  hud.questBest.innerHTML = `<span>High score</span>${formatScore(score.best)}${score.bestMs != null ? `<i>${formatTime(score.bestMs)}</i>` : ''}`;
+  hud.questBest.hidden = false;
+}
 let dpr = 1;
 let cssW = 1;
 let cssH = 1;
@@ -512,7 +518,7 @@ function finish(won, reason = won ? 'complete' : 'timeout') {
   if (speed) setTimeout(() => showScore(speed, 'SPEED'), 700);
   if (won) {
     game.slowmo = 0.3;
-    ad.track('complete', { seconds: Math.round(game.elapsed), score: score.total });
+    ad.track('complete', { seconds: Math.round(game.elapsed), ms: score.ms, score: score.total });
     setTimeout(() => toast('ALL BONKED!', 'big'), 250);
   } else if (reason === 'gaveup') {
     audio.giveUp();
@@ -535,9 +541,11 @@ function showEndcard() {
     gaveUp: game.reason === 'gaveup',
     bonked: game.bonked,
     total: CONFIG.studentCount,
-    seconds: Math.max(1, Math.round(game.elapsed)),
+    ms: score.ms,
     score: score.total,
     best: score.best,
+    bestMs: score.bestMs,
+    prevBest: score.prevBest,
     newBest: score.isNewBest
   });
   ad.track('endcard_shown', { won: game.won, reason: game.reason, score: score.total });

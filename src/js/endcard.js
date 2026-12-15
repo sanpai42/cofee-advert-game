@@ -1,6 +1,7 @@
 // The payoff: CoFee's pitch, with Latte reformed (mallet retired, halo on).
 
 import { COPY, FEATURES, LOGO_MARK_SVG, WORDMARK_SVG } from './brand.js';
+import { formatTime } from './score.js';
 
 const AUTO_ROTATE_MS = 2800;
 
@@ -97,7 +98,7 @@ export class Endcard {
         <div class="ec-inner">
           <div class="ec-brand">${WORDMARK_SVG}</div>
           <p class="ec-result" data-result></p>
-          <p class="ec-score" data-score></p>
+          <div class="ec-score" data-score></div>
           <div class="ec-hero">
             <div class="ec-hearts" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
             ${REFORMED_LATTE}
@@ -152,17 +153,23 @@ export class Endcard {
     this.root.querySelectorAll('[data-panel]').forEach((p, j) => p.classList.toggle('is-on', i === j));
   }
 
-  show({ won, gaveUp, bonked, total, seconds, score = 0, best = 0, newBest = false }) {
+  show({ won, gaveUp, bonked, total, ms = null, score = 0, best = 0, bestMs = null, prevBest = null, newBest = false }) {
     this.resultEl.innerHTML = won
-      ? `You bonked all ${total} in <b>${seconds}s</b>. CoFee collects in one tap.`
+      ? `You bonked all ${total} in <b>${formatTime(ms)}</b>. CoFee collects in one tap.`
       : gaveUp
         ? `You gave up at <b>${bonked}/${total}</b>. ${COPY.timeoutHook}`
         : `You bonked <b>${bonked}/${total}</b>. ${COPY.timeoutHook}`;
-    // The score, in a small bubble under the result.
+    // A small scoreboard: this run, then the high score. Same score? The
+    // clock decides, to the millisecond, so both rows carry their time.
     const fmt = (n) => Math.round(n).toLocaleString('en-US');
-    this.scoreEl.innerHTML = newBest
-      ? `<span class="ec-star">★</span> <b>${fmt(score)}</b> <em class="is-best">NEW BEST!</em>`
-      : `<span class="ec-star">★</span> <b>${fmt(score)}</b>${best > score ? ` <em>Best ${fmt(best)}</em>` : ''}`;
+    const time = (t) => (t == null ? '' : formatTime(t));
+    const tiedPrev = newBest && prevBest && prevBest.score === score && prevBest.ms != null && ms != null;
+    const tag = !newBest ? ''
+      : `<p class="ec-new">NEW HIGH SCORE!${tiedPrev ? ` <span>${formatTime(prevBest.ms - ms).replace('s', '')}s faster</span>` : ''}</p>`;
+    this.scoreEl.classList.toggle('is-new', newBest);
+    this.scoreEl.innerHTML = `${tag}
+      <p class="ec-row"><span>Score</span><b>${fmt(score)}</b><i>${time(ms)}</i></p>
+      <p class="ec-row is-high"><span>High score</span><b>${fmt(best)}</b><i>${time(bestMs)}</i></p>`;
     this.root.classList.toggle('is-timeout', !won);
     this.root.querySelector('.ec-scroll').scrollTop = 0;
     this.select(0);
