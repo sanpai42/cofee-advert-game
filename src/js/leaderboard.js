@@ -187,6 +187,7 @@ export class Board {
     this.nextEl.addEventListener('click', () => { this.sound(); this.load(this.page + 1); });
     this.youEl.addEventListener('click', () => { this.sound(); if (this.youPage) this.load(this.youPage); });
     // Tap a row to expand it (names get clipped); one open at a time.
+    // Your own row arrives open (see row()), so the first tap elsewhere closes it.
     this.list.addEventListener('click', (e) => {
       const btn = e.target.closest('.lb-row');
       if (!btn) return;
@@ -382,8 +383,9 @@ export class Board {
       ['Played on', r.device === 'touch' ? 'Phone' : r.device === 'keyboard' ? 'PC' : '?'],
       when && ['When', when]
     ].filter(Boolean);
-    return `<li class="lb-item${medal}${r.you ? ' is-you' : ''}">
-      <button class="lb-row" type="button" aria-expanded="false">
+    // Your own row starts expanded; tapping any other row folds it away.
+    return `<li class="lb-item${medal}${r.you ? ' is-you is-open' : ''}">
+      <button class="lb-row" type="button" aria-expanded="${r.you ? 'true' : 'false'}">
         <span class="lb-rank">${formatScore(rank)}</span>
         <span class="lb-name"><span>${esc(r.name || '???')}</span>${r.you ? '<em>you</em>' : ''}<i class="lb-dev">${DEVICE_ICON[r.device] || ''}</i></span>
         <b class="lb-score">${score}</b>
