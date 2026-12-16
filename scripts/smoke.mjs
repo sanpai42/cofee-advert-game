@@ -13,7 +13,9 @@ import { startMockHighscores } from './mock-highscores.mjs';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const shots = join(root, 'scripts/shots');
 mkdirSync(shots, { recursive: true });
-const url = pathToFileURL(join(root, 'dist/index.html')).href + '?debug&muted';
+// hs= points the global board at a closed local port: these runs check the
+// game with its API down, and never touch the real board.
+const url = pathToFileURL(join(root, 'dist/index.html')).href + '?debug&muted&hs=' + encodeURIComponent('http://127.0.0.1:9/v1/game-highscore');
 const chrome = process.env.CHROME || ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(existsSync);
 
 const VIEWPORTS = [
@@ -147,7 +149,7 @@ for (const vp of VIEWPORTS) {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !boardNoise(m)) errors.push(m.text()); });
   await page.setViewport(VIEWPORTS[0]);
-  await page.goto(`${url}&hs=${encodeURIComponent(mock.url)}`, { waitUntil: 'load' });
+  await page.goto(`${url.replace(/&hs=[^&]*/, '')}&hs=${encodeURIComponent(mock.url)}`, { waitUntil: 'load' });
   const problems = [];
   const check = (ok, what) => { if (!ok) problems.push(what); };
   const cdp = await page.createCDPSession();
@@ -168,11 +170,21 @@ for (const vp of VIEWPORTS) {
   check(await page.waitForSelector('.lb-tab:not([hidden])', { timeout: 4000 }).then(() => true, () => false), 'tab not shown on the quest card');
   // Not opened yet: the board peeks out to say it's there (click-through).
   check(await page.waitForSelector('.lb.is-peek', { timeout: 5000 }).then(() => true, () => false), 'board should peek on the quest card');
+  // The tab moves with the nudge; tap it once it's back in place.
+  await page.waitForFunction(() => !document.querySelector('.lb-tab').classList.contains('is-peek'), { timeout: 4000 }).catch(() => {});
   await page.tap('.lb-tab');
   await page.waitForSelector('.lb.is-open .lb-row', { timeout: 4000 }).catch(() => {});
   await sleep(400);
   await page.screenshot({ path: join(shots, 'board-1-quest.png') });
   check((await page.$$('.lb-row')).length === 10, 'first page should list 10 rows');
+  // A row expands to its full name and stats, one at a time.
+  await page.tap('.lb-item:nth-child(2) .lb-row');
+  await sleep(150);
+  const more = await page.evaluate(() => ({ open: document.querySelectorAll('.lb-item.is-open').length, stats: document.querySelector('.lb-item.is-open .lb-more')?.textContent || '' }));
+  check(more.open === 1 && /Score/.test(more.stats) && /Played on/.test(more.stats), 'tapping a row should expand its stats');
+  await page.tap('.lb-item:nth-child(2) .lb-row');
+  await sleep(150);
+  check(!(await page.$('.lb-item.is-open')), 'tapping again should collapse it');
   await page.tap('[data-next]');
   await sleep(400);
   check(/Page 2 of 3/.test(await page.$eval('[data-pageno]', (e) => e.textContent)), 'next page');
@@ -199,7 +211,7 @@ for (const vp of VIEWPORTS) {
   await page.waitForSelector('.lb.is-open .lb-row', { timeout: 4000 }).catch(() => {});
   await sleep(400);
   await page.screenshot({ path: join(shots, 'board-4-list.png') });
-  const youShown = await page.evaluate(() => !!document.querySelector('.lb-row.is-you') || !document.querySelector('[data-you]').hidden);
+  const youShown = await page.evaluate(() => !!document.querySelector('.lb-item.is-you') || !document.querySelector('[data-you]').hidden);
   check(youShown, 'your row (or the "You" bar) on the board');
   await swipe(300, 40, 500);
   await sleep(500);
@@ -242,7 +254,7 @@ for (const vp of VIEWPORTS) {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !boardNoise(m)) errors.push(m.text()); });
   await page.setViewport(VIEWPORTS[0]);
-  await page.goto(`${url}&hs=${encodeURIComponent(mock.url)}`, { waitUntil: 'load' });
+  await page.goto(`${url.replace(/&hs=[^&]*/, '')}&hs=${encodeURIComponent(mock.url)}`, { waitUntil: 'load' });
   await page.evaluate(() => localStorage.setItem('cofee-player', JSON.stringify({ id: '11111111-2222-4333-8444-555555555555', name: 'Easy Tester' })));
   await sleep(500);
   const problems = [];

@@ -12,9 +12,10 @@
 //   - Their global rank, with "See the board".
 //   - A board that slides in from the left: an arrow tab on the left edge
 //     (on the quest card and the endcard), or a swipe right on the endcard.
-//     One row per player (their best run), ten to a page.
-//   - Until they've opened it once, the board peeks: it slides partway out
-//     and back a few times on the quest card and each endcard, to say it's there.
+//     One row per player (their best run), ten to a page. Tap a row to
+//     expand it: the full name, score, time, device and when.
+//   - Until they've opened it once, the board nudges: 2 s into the quest
+//     card and each endcard, its edge (and the tab) tugs in and back once.
 //
 //   ?hs=<base url>   use another server, e.g. scripts/mock-highscores.mjs
 //   ?hs=off          turn the board off
@@ -97,6 +98,15 @@ function savePlayer(p) {
   try { localStorage.setItem(KEY, JSON.stringify({ id: p.id, name: p.name, seen: p.seen })); } catch { /* blocked */ }
 }
 
+// "16 Dec, 11:42" in the player's own time, or '' if there's no date.
+function playedAt(iso) {
+  const d = new Date(iso);
+  if (!iso || isNaN(d)) return '';
+  try {
+    return `${d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}, ${d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}`;
+  } catch { return ''; }
+}
+
 class HttpError extends Error {
   constructor(status, body) {
     super(`HTTP ${status}`);
@@ -176,6 +186,20 @@ export class Board {
     this.prevEl.addEventListener('click', () => { this.sound(); this.load(this.page - 1); });
     this.nextEl.addEventListener('click', () => { this.sound(); this.load(this.page + 1); });
     this.youEl.addEventListener('click', () => { this.sound(); if (this.youPage) this.load(this.youPage); });
+    // Tap a row to expand it (names get clipped); one open at a time.
+    this.list.addEventListener('click', (e) => {
+      const btn = e.target.closest('.lb-row');
+      if (!btn) return;
+      this.sound();
+      const item = btn.parentElement;
+      const open = !item.classList.contains('is-open');
+      for (const li of this.list.querySelectorAll('.lb-item.is-open')) {
+        li.classList.toggle('is-open', false);
+        li.firstElementChild.setAttribute('aria-expanded', 'false');
+      }
+      item.classList.toggle('is-open', open);
+      btn.setAttribute('aria-expanded', String(open));
+    });
     onSwipe(this.el, -1, () => this.close());
     this.el.querySelector('.lb-panel').addEventListener('animationend', (e) => {
       if (e.animationName === 'lb-peek') this.endPeek();
@@ -237,7 +261,7 @@ export class Board {
     try {
       const r = await this.call('/health');
       this.setOnline(r.ok === true);
-      if (this.online && this.context === 'quest') this.peek(1600);
+      if (this.online && this.context === 'quest') this.peek(2000);
     } catch {
       this.setOnline(false);
     }
@@ -280,8 +304,8 @@ export class Board {
     this.load(this.youPage || 1);
   }
 
-  // The nudge: after `delay` ms the panel, filled with the real board,
-  // slides partway out and back a few times. Click-through, never blocks.
+  // The nudge: after `delay` ms the panel's edge tugs about 5% into the
+  // screen, the tab riding on it, and back, once. Click-through.
   peek(delay) {
     if (!this.el || this.player.seen) return;
     clearTimeout(this.peekTimer);
@@ -291,16 +315,16 @@ export class Board {
       await this.load(this.youPage || 1);
       if (!ok()) return;
       this.el.hidden = false;
-      this.el.classList.remove('is-peek');
+      for (const el of [this.el, this.tab]) el.classList.toggle('is-peek', false);
       void this.el.offsetWidth; // restart the animation
-      this.el.classList.add('is-peek');
+      for (const el of [this.el, this.tab]) el.classList.add('is-peek');
     }, delay);
   }
 
   endPeek() {
     clearTimeout(this.peekTimer);
     if (!this.el || !this.el.classList.contains('is-peek')) return;
-    this.el.classList.remove('is-peek');
+    for (const el of [this.el, this.tab]) el.classList.toggle('is-peek', false);
     if (!this.isOpen) this.el.hidden = true;
   }
 
@@ -345,14 +369,27 @@ export class Board {
     }
   }
 
+  // A tile: the row (a button), and the stats it expands to.
   row(r) {
     const rank = Number(r.rank) || 0;
     const medal = rank >= 1 && rank <= 3 ? ` is-top is-top-${rank}` : '';
-    return `<li class="lb-row${medal}${r.you ? ' is-you' : ''}">
-      <span class="lb-rank">${formatScore(rank)}</span>
-      <span class="lb-name"><span>${esc(r.name || '???')}</span>${r.you ? '<em>you</em>' : ''}<i class="lb-dev">${DEVICE_ICON[r.device] || ''}</i></span>
-      <b class="lb-score">${formatScore(Number(r.score) || 0)}</b>
-      <span class="lb-time">${Number.isFinite(r.ms) ? formatTime(r.ms) : '–'}</span>
+    const score = formatScore(Number(r.score) || 0);
+    const time = Number.isFinite(r.ms) ? formatTime(r.ms) : null;
+    const when = playedAt(r.at);
+    const stats = [
+      ['Score', score],
+      ['Time', time || 'Did not finish'],
+      ['Played on', r.device === 'touch' ? 'Phone' : r.device === 'keyboard' ? 'PC' : '?'],
+      when && ['When', when]
+    ].filter(Boolean);
+    return `<li class="lb-item${medal}${r.you ? ' is-you' : ''}">
+      <button class="lb-row" type="button" aria-expanded="false">
+        <span class="lb-rank">${formatScore(rank)}</span>
+        <span class="lb-name"><span>${esc(r.name || '???')}</span>${r.you ? '<em>you</em>' : ''}<i class="lb-dev">${DEVICE_ICON[r.device] || ''}</i></span>
+        <b class="lb-score">${score}</b>
+        <span class="lb-time">${time || '–'}</span>
+      </button>
+      <dl class="lb-more">${stats.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
     </li>`;
   }
 
@@ -368,7 +405,7 @@ export class Board {
     if (!this.base) return;
     // The board may have been down at load; ask again (cheap, one request).
     if (!(await this.probe())) return;
-    this.peek(1800); // once the endcard has settled
+    this.peek(2000); // once the endcard has settled
     if (!this.run) return;
     if (this.player.name) this.submit();
     else this.ask();

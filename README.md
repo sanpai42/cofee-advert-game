@@ -139,9 +139,11 @@ frame as `postMessage({ source: 'cofee-playable', event, ... })`.
   - The board slides in from the left. Open it with the arrow tab on the
     left edge (on the quest card and the endcard) or a swipe right on the
     endcard. It shows one row per player (their best run), ten to a page,
-    with your row highlighted. Until a player has opened it once, it peeks
-    out: it slides about 70% of the way out and back three times on the
-    quest card and on each endcard. Taps pass straight through it.
+    with your row highlighted. Tap a row to expand it: the full name
+    (long ones are clipped), score, time, device and when it was played.
+    Until a player has opened the board once, it nudges: 2 s into the quest
+    card and each endcard, its edge tugs about 5% into the screen, with the
+    tab riding on it, and back. Taps pass straight through it.
   - The server stores the IP.
   - To try it locally, run `npm run mock:hs` and open
     `?hs=http://localhost:8787/v1/game-highscore`.
