@@ -1,6 +1,7 @@
 // Latte Cattuccino in her CoFee cup, armed with a comically oversized
 // squeaky mallet. Movement, the bonk swing, and her drawing.
 
+import { INK, hardShadow } from './press.js';
 import { C, LATTE } from './brand.js';
 import { CONFIG } from './config.js';
 import { resolveCircle, clamp } from './collision.js';
@@ -321,12 +322,7 @@ export class Player {
     const sy = 1 - sq;
     const lean = moving ? (this.vx / P.speed) * 0.12 : 0;
 
-    if (!opts.silhouette) {
-      ctx.fillStyle = 'rgba(20, 60, 30, 0.22)';
-      ctx.beginPath();
-      ctx.ellipse(this.x, this.y + 2, 17 - hop * 0.6, 6, 0, 0, TAU);
-      ctx.fill();
-    }
+    if (!opts.silhouette) hardShadow(ctx, this.x, this.y + 2, 17 - hop * 0.6, 6);
 
     ctx.save();
     ctx.translate(this.x, this.y - this.z - hop);
@@ -370,9 +366,12 @@ export class Player {
     ctx.translate(-20, -32);
 
     // Handle
+    ctx.beginPath(); ctx.moveTo(29.2, 18); ctx.lineTo(30.8, 18); ctx.arc(30.8, 21.6, 3.6, -Math.PI / 2, Math.PI / 2); ctx.lineTo(28.4, 25.2);
+    ctx.lineCap = 'round';
+    if (!opts.silhouette) { ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.stroke(); }
     ctx.strokeStyle = C.cupHandle;
     ctx.lineWidth = 2.2;
-    ctx.beginPath(); ctx.moveTo(29.2, 18); ctx.lineTo(30.8, 18); ctx.arc(30.8, 21.6, 3.6, -Math.PI / 2, Math.PI / 2); ctx.lineTo(28.4, 25.2); ctx.stroke();
+    ctx.stroke();
 
     // Latte rises out of the coffee, so she's drawn first and clipped at the rim.
     ctx.save();
@@ -385,11 +384,13 @@ export class Player {
 
     ctx.fillStyle = C.cup;
     ctx.fill(CUP_BODY);
+    const sil = opts.silhouette;
     // Front shading and a shine
     ctx.fillStyle = C.cupShade;
     ctx.beginPath(); ctx.moveTo(23, 15.5); ctx.lineTo(30, 15.5); ctx.lineTo(30, 24); ctx.arcTo(30, 32, 22, 32, 8); ctx.lineTo(21, 32); ctx.closePath(); ctx.globalAlpha = 0.35; ctx.fill(); ctx.globalAlpha = 1;
     ctx.fillStyle = 'rgba(255,255,255,0.35)';
     ctx.fillRect(12.5, 18, 2, 7);
+    if (!sil) { ctx.strokeStyle = INK; ctx.lineWidth = 1.4; ctx.lineJoin = 'round'; ctx.stroke(CUP_BODY); }
     // CoFee mark on the cup: a little white burst
     ctx.fillStyle = 'rgba(255,255,255,0.9)';
     for (let i = 0; i < 7; i++) {
@@ -401,11 +402,12 @@ export class Player {
     // Rim, with her paws over it
     ctx.fillStyle = C.cupRim;
     ctx.beginPath(); ctx.ellipse(20, 15.5, 10, 2, 0, 0, TAU); ctx.fill();
+    if (!sil) { ctx.strokeStyle = INK; ctx.lineWidth = 1.1; ctx.stroke(); }
     ctx.fillStyle = C.coffee;
     ctx.beginPath(); ctx.ellipse(20, 15.6, 8.6, 1.3, 0, 0, TAU); ctx.fill();
     ctx.fillStyle = C.yellow6;
-    ctx.strokeStyle = C.yellow8;
-    ctx.lineWidth = 0.7;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 0.9;
     for (const px of [13.5, 26.5]) {
       ctx.beginPath(); ctx.ellipse(px, 15.4, 2.6, 1.7, 0, Math.PI, TAU); ctx.closePath(); ctx.fill(); ctx.stroke();
     }
@@ -415,8 +417,8 @@ export class Player {
   drawCat(ctx, t, opts) {
     // LatteCatFace, verbatim paths.
     ctx.fillStyle = C.yellow6;
-    ctx.strokeStyle = C.yellow8;
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.8;
     ctx.lineJoin = 'round';
     ctx.fill(CAT.head); ctx.stroke(CAT.head);
     if (opts.silhouette) return;
@@ -472,7 +474,7 @@ export class Player {
     if (!opts.silhouette && this.swing && Math.abs(this.hammer - this.prevHammer) > 0.35) {
       const a0 = this.prevHammer * this.face - Math.PI / 2;
       const a1 = this.hammer * this.face - Math.PI / 2;
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
       ctx.beginPath();
       ctx.moveTo(pivotX, pivotY);
       ctx.arc(pivotX, pivotY, handle + 16, Math.min(a0, a1), Math.max(a0, a1));
@@ -485,8 +487,8 @@ export class Player {
     ctx.rotate(a);
     // Handle
     ctx.fillStyle = '#b77b43';
-    ctx.strokeStyle = '#7a4c22';
-    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.4;
     ctx.beginPath(); ctx.rect(-2.6, -handle, 5.2, handle + 6); ctx.fill(); ctx.stroke();
     if (!opts.silhouette) {
       ctx.fillStyle = C.red5;
@@ -498,8 +500,8 @@ export class Player {
     const hh = slamming ? 18 : 22;
     ctx.translate(0, -handle - hh / 2 + 2);
     ctx.fillStyle = C.red5;
-    ctx.strokeStyle = C.red8;
-    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2;
     roundRect(ctx, -hw / 2 + 5, -hh / 2, hw - 10, hh, 4); ctx.fill(); ctx.stroke();
     if (!opts.silhouette) {
       // Accordion grooves: it squeaks
@@ -513,7 +515,8 @@ export class Player {
     }
     // Bumpers on each end
     ctx.fillStyle = C.yellow2;
-    ctx.strokeStyle = C.yellow8;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.8;
     for (const side of [-1, 1]) {
       ctx.beginPath();
       ctx.ellipse(side * (hw / 2 - 4), 0, 6, hh / 2 + 1.5, 0, 0, TAU);

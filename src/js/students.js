@@ -10,6 +10,7 @@ import { C, DUE_TAGS, PAID_TAG } from './brand.js';
 import { CONFIG } from './config.js';
 import { clearance, lineOfSight, resolveCircle } from './collision.js';
 import { SOLIDS, SIGHT_BLOCKERS, HIDE_SPOTS, SLIDE, SEESAW, SPAWNS, slowFactorAt, bushAt } from './world.js';
+import { INK, inked, inkLine, hardShadow } from './press.js';
 import { swingSeatPos } from './render.js';
 
 const S = CONFIG.student;
@@ -487,10 +488,9 @@ export function drawStudent(ctx, s, opts = {}) {
   const x = s.x + (frozen ? Math.sin(s.anim * 70) * 1.6 : 0);
   const y = s.y - s.z - hop;
 
-  if (!sil) {
-    ctx.fillStyle = 'rgba(20, 60, 30, 0.22)';
-    ctx.beginPath(); ctx.ellipse(s.x, s.y + 1, 11, 4.5, 0, 0, TAU); ctx.fill();
-  }
+  if (!sil) hardShadow(ctx, s.x, s.y + 1, 11, 4.5);
+  // Ink outlines, as in print: thinner than the props', since kids are small.
+  const ink = (fill) => { if (sil) { ctx.fillStyle = '#000'; ctx.fill(); } else inked(ctx, fill, 1.5); };
 
   ctx.save();
   ctx.translate(x, y);
@@ -498,29 +498,34 @@ export function drawStudent(ctx, s, opts = {}) {
   const face = s.vx < -5 ? -1 : s.vx > 5 ? 1 : (s.hx < 0 ? -1 : 1);
 
   // Legs
-  ctx.fillStyle = sil ? '#000' : '#3d4a5c';
+  ctx.beginPath();
   if (bonked || s.z > 0) {
-    ctx.fillRect(-7, -4, 5, 5); ctx.fillRect(2, -4, 5, 5);
+    ctx.rect(-7, -4, 5, 5); ctx.rect(2, -4, 5, 5);
   } else {
     const l = moving ? Math.sin(run) * 4 : 0;
-    ctx.fillRect(-5, -8 + l * 0.3, 4, 8 - l * 0.4);
-    ctx.fillRect(1, -8 - l * 0.3, 4, 8 + l * 0.4);
+    ctx.rect(-5, -8 + l * 0.3, 4, 8 - l * 0.4);
+    ctx.rect(1, -8 - l * 0.3, 4, 8 + l * 0.4);
   }
+  ink('#3d4a5c');
   // Backpack
   if (!sil) {
-    ctx.fillStyle = '#5b4636';
-    roundRect(ctx, -face * 9 - 3, -19, 6, 10, 2); ctx.fill();
+    roundRect(ctx, -face * 9 - 3, -19, 6, 10, 2); ink('#5b4636');
   }
-  // Body
-  ctx.fillStyle = sil ? '#000' : L.shirt;
-  roundRect(ctx, -8, -20, 16, 14, 5); ctx.fill();
+  // Body, shaded down its far side with a darker band of the shirt colour
+  roundRect(ctx, -8, -20, 16, 14, 5);
   if (!sil) {
-    ctx.fillStyle = 'rgba(255,255,255,0.85)';
-    ctx.beginPath(); ctx.moveTo(-3, -20); ctx.lineTo(0, -16); ctx.lineTo(3, -20); ctx.fill();
+    ctx.fillStyle = L.shirt; ctx.fill();
+    ctx.save(); ctx.clip();
+    ctx.fillStyle = 'rgba(27, 27, 27, 0.28)';
+    ctx.fillRect(face > 0 ? -8 : 3, -20, 5, 14);
+    ctx.restore();
+    roundRect(ctx, -8, -20, 16, 14, 5);
+  }
+  ink(null);
+  if (!sil) {
+    ctx.beginPath(); ctx.moveTo(-3, -20); ctx.lineTo(0, -16); ctx.lineTo(3, -20); ctx.closePath(); inked(ctx, '#ffffff', 1);
   }
   // Arms: flailing overhead in a panic, limp when dazed, swinging otherwise.
-  ctx.strokeStyle = sil ? '#000' : L.skin;
-  ctx.lineWidth = 3.4;
   ctx.lineCap = 'round';
   ctx.beginPath();
   if (panicked && !bonked) {
@@ -538,12 +543,11 @@ export function drawStudent(ctx, s, opts = {}) {
     ctx.moveTo(-7, -17); ctx.lineTo(-10, -9 + a);
     ctx.moveTo(7, -17); ctx.lineTo(10, -9 - a);
   }
-  ctx.stroke();
+  if (sil) { ctx.strokeStyle = '#000'; ctx.lineWidth = 3.4; ctx.stroke(); } else inkLine(ctx, L.skin, 3, 1.1);
 
   // Head
   const hy = -29;
-  ctx.fillStyle = sil ? '#000' : L.skin;
-  ctx.beginPath(); ctx.arc(0, hy, 9, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.arc(0, hy, 9, 0, TAU); ink(L.skin);
   if (!sil) drawHair(ctx, L, hy, face);
   if (!sil) drawFace(ctx, s, hy, face, panicked, bonked);
   ctx.restore();
@@ -565,33 +569,36 @@ export function drawStudent(ctx, s, opts = {}) {
 
 function drawHair(ctx, L, hy, face) {
   ctx.fillStyle = L.hair;
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1.2;
+  ctx.lineJoin = 'round';
   switch (L.style) {
     case 'ponytail':
-      ctx.beginPath(); ctx.arc(0, hy - 2, 9.4, Math.PI * 1.05, TAU * 0.99); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(-face * 10, hy - 1, 3.5, 6, -face * 0.4, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, hy - 2, 9.4, Math.PI * 1.05, TAU * 0.99); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(-face * 10, hy - 1, 3.5, 6, -face * 0.4, 0, TAU); ctx.fill(); ctx.stroke();
       break;
     case 'spiky':
       ctx.beginPath();
       ctx.moveTo(-9, hy - 1);
       for (let i = 0; i <= 6; i++) ctx.lineTo(-9 + i * 3, hy - (i % 2 ? 9 : 14));
       ctx.lineTo(9, hy - 1);
-      ctx.fill();
+      ctx.fill(); ctx.stroke();
       break;
     case 'bob':
-      ctx.beginPath(); ctx.arc(0, hy - 1, 10, Math.PI, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, hy - 1, 10, Math.PI, TAU); ctx.fill(); ctx.stroke();
       ctx.fillRect(-10, hy - 2, 4, 9); ctx.fillRect(6, hy - 2, 4, 9);
       break;
     case 'cap':
       ctx.fillStyle = C.primary6;
-      ctx.beginPath(); ctx.arc(0, hy - 2, 9.5, Math.PI, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, hy - 2, 9.5, Math.PI, TAU); ctx.fill(); ctx.stroke();
       ctx.fillRect(face > 0 ? 2 : -13, hy - 4, 11, 3);
       break;
     case 'buns':
-      ctx.beginPath(); ctx.arc(0, hy - 2, 9.4, Math.PI, TAU); ctx.fill();
-      ctx.beginPath(); ctx.arc(-7, hy - 9, 4, 0, TAU); ctx.arc(7, hy - 9, 4, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, hy - 2, 9.4, Math.PI, TAU); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(-7, hy - 9, 4, 0, TAU); ctx.arc(7, hy - 9, 4, 0, TAU); ctx.fill(); ctx.stroke();
       break;
     default:
-      ctx.beginPath(); ctx.arc(0, hy - 2, 9.4, Math.PI * 1.08, TAU * 0.97); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, hy - 2, 9.4, Math.PI * 1.08, TAU * 0.97); ctx.fill(); ctx.stroke();
   }
 }
 
@@ -634,11 +641,9 @@ function drawTag(ctx, x, y, text, paid) {
   ctx.font = '800 8.5px "DM Sans", system-ui, sans-serif';
   let w = tagWidths.get(text);
   if (w === undefined) { w = ctx.measureText(text).width + 10; tagWidths.set(text, w); }
-  ctx.fillStyle = paid ? C.primary5 : C.red5;
-  roundRect(ctx, x - w / 2, y - 6.5, w, 13, 6.5); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.9)';
-  ctx.lineWidth = 1.2;
-  ctx.stroke();
+  ctx.fillStyle = INK;
+  roundRect(ctx, x - w / 2 + 1.5, y - 5, w, 13, 3); ctx.fill();
+  roundRect(ctx, x - w / 2, y - 6.5, w, 13, 3); inked(ctx, paid ? C.primary5 : C.red5, 1.3);
   ctx.fillStyle = '#fff';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';

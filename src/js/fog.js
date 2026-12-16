@@ -11,9 +11,13 @@
 // students in shadow are hidden by main.js using the exact lineOfSight test.
 
 const FAR = 2600;
-const SHADOW_ALPHA = 0.66;
+const SHADOW_ALPHA = 0.62;
 const FOG_RGB = '6, 34, 22';
-const FEATHER = 12; // world units of soft edge
+const FEATHER = 2.5; // world units of edge: printed shadows are hard
+// Four-colour press: the fog is a flat, hard-edged shadow, like a comic's
+// spot shadow. (A dot screen here clashed with the lawn's dots: moire.)
+const PRESS_HARD = true;
+const FOG_SCALE = 0.35; // of device pixels: crisp enough for the dots, cheap without a blur
 
 export class Fog {
   constructor() {
@@ -21,7 +25,7 @@ export class Fog {
     this.ctx = this.canvas.getContext('2d');
     this.soft = document.createElement('canvas');
     this.sctx = this.soft.getContext('2d');
-    this.scale = 0.25;
+    this.scale = FOG_SCALE;
     this.canBlur = supportsFilter(this.sctx);
   }
 
@@ -100,17 +104,31 @@ export class Fog {
 
     // Gentle falloff with distance, so the edges of the view feel murky
     // without ever hiding a student who's in plain sight.
-    const ex = sx(eye.x);
-    const ey = sy(eye.y);
-    const reach = Math.max(W, H);
-    const g = ctx.createRadialGradient(ex, ey, reach * 0.32, ex, ey, reach * 0.9);
-    g.addColorStop(0, `rgba(${FOG_RGB}, 0)`);
-    g.addColorStop(1, `rgba(${FOG_RGB}, 0.5)`);
-    ctx.globalCompositeOperation = 'destination-over'; // under the shadows
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
-    ctx.globalCompositeOperation = 'source-over';
+    // (Not in the press look: unblurred, the browser's gradient dithering
+    // shows up as a pixel grid once the small layer is scaled up.)
+    if (!PRESS_HARD) {
+      const ex = sx(eye.x);
+      const ey = sy(eye.y);
+      const reach = Math.max(W, H);
+      const g = ctx.createRadialGradient(ex, ey, reach * 0.32, ex, ey, reach * 0.9);
+      g.addColorStop(0, `rgba(${FOG_RGB}, 0)`);
+      g.addColorStop(1, `rgba(${FOG_RGB}, 0.5)`);
+      ctx.globalCompositeOperation = 'destination-over'; // under the shadows
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = 'source-over';
+    }
 
+    // Printed shadows have hard edges: no blur pass, straight onto the scene.
+    if (PRESS_HARD) {
+      target.save();
+      target.setTransform(1, 0, 0, 1, 0, 0);
+      target.globalAlpha = SHADOW_ALPHA * strength;
+      target.imageSmoothingEnabled = true;
+      target.drawImage(this.canvas, 0, 0, target.canvas.width, target.canvas.height);
+      target.restore();
+      return;
+    }
 
     // Feather the edges on the small layer.
     const blur = Math.max(1, FEATHER * k * 0.5);
@@ -183,7 +201,7 @@ function rectShadow(e, r) {
 function away(e, x, y) {
   const dx = x - e.x;
   const dy = y - e.y;
-  const d = Math.hypot(dx, dy) || 1;
+  const d = Math.hypot(dx, dy) || 0.25;
   return [x + (dx / d) * FAR, y + (dy / d) * FAR];
 }
 

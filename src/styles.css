@@ -1222,3 +1222,41 @@ button {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
 }
+
+/* ------------------------------------------------------------------
+   Four-colour press: the HUD as comic print. Solid CoFee green (not
+   see-through), a heavy ink border and a hard offset shadow instead of
+   soft blur. The storm-hammer button state keeps its own look. */
+:root { --press-ink: #1b1b1b; }
+.hud-count,
+.hud-timer,
+.hud-btn,
+.hud-score {
+  background: var(--primary8);
+  border: 2.5px solid var(--press-ink);
+  box-shadow: 3px 3px 0 var(--press-ink);
+}
+.hud-count,
+.hud-timer { border-radius: 10px; }
+.hud-score { border-radius: 8px; border-width: 2px; box-shadow: 2px 2px 0 var(--press-ink); }
+.hud-count b,
+.hud-timer,
+.hud-score { font-style: italic; letter-spacing: 0.01em; }
+.hud-count b { font-size: 22px; -webkit-text-stroke: 0.6px var(--press-ink); }
+.hud-logo { border: 2.5px solid var(--press-ink); box-shadow: 3px 3px 0 var(--press-ink); border-radius: 10px; }
+.hud-timer.is-urgent { background: var(--red5); }
+.hud-timer.is-paused { background: var(--primary6); }
+.pips i { box-shadow: inset 0 0 0 1.5px var(--press-ink); }
+.score-delta { text-shadow: 1.5px 1.5px 0 var(--press-ink); font-style: italic; }
+.time-bonus { border: 2px solid var(--press-ink); box-shadow: 2px 2px 0 var(--press-ink); border-radius: 6px; font-style: italic; }
+.bonk-btn:not(.is-thunder) {
+  background:
+    radial-gradient(circle, rgba(208, 120, 30, 0.38) 1.4px, transparent 1.7px) 0 0 / 6px 6px,
+    var(--yellow6);
+  border: 4px solid var(--press-ink);
+  box-shadow: 5px 5px 0 var(--press-ink);
+}
+.bonk-btn span { font-style: italic; font-size: 16px; -webkit-text-stroke: 0.4px var(--press-ink); }
+.bonk-btn.is-pressed:not(.is-thunder) { transform: translate(3px, 3px); box-shadow: 2px 2px 0 var(--press-ink); }
+.bonk-btn.is-ready::after { border-color: var(--press-ink); }
+.giveup-btn { border: 2px solid var(--press-ink) !important; box-shadow: 2px 2px 0 var(--press-ink) !important; }

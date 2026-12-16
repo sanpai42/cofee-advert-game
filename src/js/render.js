@@ -11,6 +11,7 @@
 // the screen from the footprint their collision shape covers.
 
 import { C, LOGO_MARK_SVG } from './brand.js';
+import { INK, PAPER, SHADE, dots, inked, inkLine, hardShadow } from './press.js';
 import { CONFIG } from './config.js';
 import {
   SLIDE, SWINGS, SANDBOX, DOME, SEESAW, COURT, MERRY, FOUNTAIN, PLAYHOUSE,
@@ -86,11 +87,8 @@ function stamp(ctx, sp) {
   if (sp) ctx.drawImage(sp.canvas, sp.x, sp.y, sp.w, sp.h);
 }
 
-export function shadow(ctx, x, y, rx, ry, a = 0.18) {
-  ctx.fillStyle = `rgba(20, 60, 30, ${a})`;
-  ctx.beginPath();
-  ctx.ellipse(x, y, rx, ry, 0, 0, TAU);
-  ctx.fill();
+export function shadow(ctx, x, y, rx, ry) {
+  hardShadow(ctx, x, y, rx, ry);
 }
 
 // ---------------------------------------------------------------- ground
@@ -104,101 +102,89 @@ export function paintGround(maxPixels = 7e6) {
   ctx.scale(scale, scale);
   const rand = rng(7);
 
+  // Lawn: CoFee's light green, printed as a green dot screen.
   ctx.fillStyle = '#bde3a0';
   ctx.fillRect(0, 0, W, H);
-  // Mottled lawn
-  for (let i = 0; i < 160; i++) {
-    ctx.fillStyle = rand() < 0.5 ? 'rgba(150, 205, 120, 0.35)' : 'rgba(210, 238, 180, 0.35)';
-    ctx.beginPath();
-    ctx.ellipse(rand() * W, rand() * H, 20 + rand() * 60, 12 + rand() * 30, rand() * 3, 0, TAU);
-    ctx.fill();
-  }
-  // Grass tufts
-  ctx.strokeStyle = 'rgba(95, 165, 85, 0.5)';
-  ctx.lineWidth = 1.4;
+  ctx.fillStyle = dots(ctx, '#8fcf7c', { cell: 7, r: 1.7, angle: 0.5 });
+  ctx.fillRect(0, 0, W, H);
+  // A few inked grass clumps, placed in drifts rather than sprinkled evenly.
+  ctx.strokeStyle = '#2f7a46';
+  ctx.lineWidth = 1.6;
   ctx.lineCap = 'round';
-  for (let i = 0; i < 900; i++) {
-    const x = rand() * W, y = rand() * H;
-    ctx.beginPath();
-    ctx.moveTo(x - 2, y); ctx.lineTo(x - 3, y - 4);
-    ctx.moveTo(x, y); ctx.lineTo(x, y - 5);
-    ctx.moveTo(x + 2, y); ctx.lineTo(x + 3, y - 4);
-    ctx.stroke();
+  for (let d = 0; d < 26; d++) {
+    const dx = WALL + 30 + rand() * (W - WALL * 2 - 60), dy = WALL + 30 + rand() * (H - WALL * 2 - 60);
+    for (let i = 0; i < 5; i++) {
+      const x = dx + (rand() - 0.5) * 50, y = dy + (rand() - 0.5) * 26;
+      ctx.beginPath();
+      ctx.moveTo(x - 3, y); ctx.lineTo(x - 5, y - 6);
+      ctx.moveTo(x, y); ctx.lineTo(x, y - 8);
+      ctx.moveTo(x + 3, y); ctx.lineTo(x + 5, y - 6);
+      ctx.stroke();
+    }
   }
 
-  // Footpaths
-  for (const [width, color] of [[54, '#e3cfa2'], [44, '#f3e6c8']]) {
-    ctx.strokeStyle = color;
+  // Footpaths: paper with an ink edge and a light yellow screen.
+  const pathStroke = (width, style) => {
+    ctx.strokeStyle = style;
     ctx.lineWidth = width;
     ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
     for (const p of PATHS) {
       ctx.beginPath();
       ctx.moveTo(p[0][0], p[0][1]);
       for (let i = 1; i < p.length; i++) ctx.lineTo(p[i][0], p[i][1]);
       ctx.stroke();
     }
-  }
+  };
+  pathStroke(50, INK);
+  pathStroke(46, PAPER);
+  pathStroke(46, dots(ctx, '#e8cf8f', { cell: 8, r: 1.3, angle: 0.26 }));
   paintHopscotch(ctx, W / 2 - 60, 250);
 
-  // Safety mats under the equipment
-  ctx.fillStyle = '#ffd9b8';
-  roundRect(ctx, 118, 70, 150, 390, 26); ctx.fill();
-  roundRect(ctx, 610, 150, 400, 150, 26); ctx.fill();
-  roundRect(ctx, SEESAW.x - 110, SEESAW.y - 40, 220, 80, 26); ctx.fill();
-  ctx.fillStyle = '#fbe5a2';
-  ctx.beginPath(); ctx.arc(DOME.x, DOME.y, DOME.r + 34, 0, TAU); ctx.fill();
-  ctx.beginPath(); ctx.arc(MERRY.x, MERRY.y, MERRY.r + 30, 0, TAU); ctx.fill();
-  // Mat speckle
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
-  for (let i = 0; i < 260; i++) {
-    const x = rand() * W, y = rand() * H;
-    ctx.fillRect(x, y, 2, 2);
-  }
+  // Safety mats under the equipment: flat colour, a dot screen, an ink line.
+  const mat = (path, bg, dot) => {
+    path(); ctx.fillStyle = bg; ctx.fill();
+    path(); ctx.fillStyle = dots(ctx, dot, { cell: 6, r: 1.5, angle: 0.4 }); ctx.fill();
+    path(); inked(ctx, null, 2.4);
+  };
+  const salmon = ['#ffd9b8', '#f2a477'], butter = ['#fbe5a2', '#e9c34f'];
+  mat(() => roundRect(ctx, 118, 70, 150, 390, 26), ...salmon);
+  mat(() => roundRect(ctx, 610, 150, 400, 150, 26), ...salmon);
+  mat(() => roundRect(ctx, SEESAW.x - 110, SEESAW.y - 40, 220, 80, 26), ...salmon);
+  mat(() => { ctx.beginPath(); ctx.arc(DOME.x, DOME.y, DOME.r + 34, 0, TAU); }, ...butter);
+  mat(() => { ctx.beginPath(); ctx.arc(MERRY.x, MERRY.y, MERRY.r + 30, 0, TAU); }, ...butter);
 
   paintSandbox(ctx, rand);
   paintCourt(ctx);
 
-  // Hedge fence around the whole playground
-  ctx.fillStyle = '#3f8a52';
+  // Hedge fence around the whole playground, inked on its inner edge.
+  ctx.fillStyle = '#2f7a46';
   ctx.fillRect(0, 0, W, WALL);
   ctx.fillRect(0, H - WALL, W, WALL);
   ctx.fillRect(0, 0, WALL, H);
   ctx.fillRect(W - WALL, 0, WALL, H);
-  ctx.fillStyle = '#58a868';
-  for (let x = 0; x <= W; x += 22) {
-    ctx.beginPath(); ctx.arc(x, WALL, 13, 0, TAU); ctx.fill();
-    ctx.beginPath(); ctx.arc(x, H - WALL, 13, 0, TAU); ctx.fill();
-  }
-  for (let y = 0; y <= H; y += 22) {
-    ctx.beginPath(); ctx.arc(WALL, y, 13, 0, TAU); ctx.fill();
-    ctx.beginPath(); ctx.arc(W - WALL, y, 13, 0, TAU); ctx.fill();
-  }
-
-  // Flowers
-  for (let i = 0; i < 140; i++) {
-    const x = WALL + 10 + rand() * (W - WALL * 2 - 20), y = WALL + 10 + rand() * (H - WALL * 2 - 20);
-    ctx.fillStyle = ['#ffffff', C.yellow5, '#ffb3c1', '#c8b6ff'][Math.floor(rand() * 4)];
-    for (let p = 0; p < 5; p++) {
-      const a = (p / 5) * TAU;
-      ctx.beginPath(); ctx.arc(x + Math.cos(a) * 2.4, y + Math.sin(a) * 2.4, 1.8, 0, TAU); ctx.fill();
-    }
-    ctx.fillStyle = C.yellow8;
-    ctx.beginPath(); ctx.arc(x, y, 1.3, 0, TAU); ctx.fill();
-  }
+  const scallop = (x, y) => { ctx.beginPath(); ctx.arc(x, y, 13, 0, TAU); inked(ctx, '#4fa565', 2); };
+  for (let x = 0; x <= W; x += 22) { scallop(x, WALL); scallop(x, H - WALL); }
+  for (let y = 0; y <= H; y += 22) { scallop(WALL, y); scallop(W - WALL, y); }
+  ctx.fillStyle = '#2f7a46';
+  ctx.fillRect(0, 0, W, WALL - 6);
+  ctx.fillRect(0, H - WALL + 6, W, WALL);
+  ctx.fillRect(0, 0, WALL - 6, H);
+  ctx.fillRect(W - WALL + 6, 0, WALL, H);
 
   // Ground shadows for the tall things, baked in so they cost nothing per frame.
-  for (const t of TREES) shadow(ctx, t.x + 6, t.y + 6, t.r * 1.05, t.r * 0.62, 0.2);
-  shadow(ctx, DOME.x + 8, DOME.y + 10, DOME.r + 6, DOME.r * 0.7, 0.16);
-  shadow(ctx, PLAYHOUSE.x + PLAYHOUSE.w / 2 + 6, PLAYHOUSE.y + PLAYHOUSE.h - 4, PLAYHOUSE.w * 0.62, 22, 0.18);
+  for (const t of TREES) shadow(ctx, t.x + 8, t.y + 6, t.r * 1.05, t.r * 0.6);
+  shadow(ctx, DOME.x + 8, DOME.y + 10, DOME.r + 6, DOME.r * 0.66);
+  shadow(ctx, PLAYHOUSE.x + PLAYHOUSE.w / 2 + 8, PLAYHOUSE.y + PLAYHOUSE.h - 2, PLAYHOUSE.w * 0.62, 20);
 
   return { canvas: cv, scale };
 }
 
 function paintHopscotch(ctx, x, y) {
   ctx.save();
-  ctx.strokeStyle = 'rgba(255,255,255,0.9)';
-  ctx.fillStyle = 'rgba(255,255,255,0.9)';
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = INK;
+  ctx.fillStyle = INK;
+  ctx.lineWidth = 1.8;
   ctx.font = '700 11px "DM Sans", system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -216,42 +202,34 @@ function paintHopscotch(ctx, x, y) {
 
 function paintSandbox(ctx, rand) {
   const s = SANDBOX;
-  ctx.fillStyle = '#b97f4a';
-  roundRect(ctx, s.x - 10, s.y - 10, s.w + 20, s.h + 20, 10); ctx.fill();
-  ctx.fillStyle = '#d29a62';
-  roundRect(ctx, s.x - 6, s.y - 6, s.w + 12, s.h + 12, 8); ctx.fill();
+  roundRect(ctx, s.x - 10, s.y - 10, s.w + 20, s.h + 20, 10); inked(ctx, '#c8632f', 2.6);
   ctx.fillStyle = '#f5d996';
   ctx.fillRect(s.x, s.y, s.w, s.h);
-  for (let i = 0; i < 500; i++) {
-    ctx.fillStyle = rand() < 0.5 ? 'rgba(210, 165, 90, 0.5)' : 'rgba(255, 240, 200, 0.6)';
-    ctx.fillRect(s.x + rand() * s.w, s.y + rand() * s.h, 2, 2);
-  }
+  ctx.fillStyle = dots(ctx, '#d9a54a', { cell: 5, r: 1.2, angle: 0.9 });
+  ctx.fillRect(s.x, s.y, s.w, s.h);
+  ctx.beginPath(); ctx.rect(s.x, s.y, s.w, s.h); inked(ctx, null, 2);
   // Raked swirls and a sandcastle
-  ctx.strokeStyle = 'rgba(200, 150, 80, 0.45)';
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#b07a2e';
+  ctx.lineWidth = 1.6;
   for (let i = 0; i < 3; i++) {
     ctx.beginPath(); ctx.arc(s.x + 230, s.y + 160, 18 + i * 9, 3.6, 5.8); ctx.stroke();
   }
   const cx = s.x + 150, cy = s.y + 170;
-  ctx.fillStyle = '#e8c27a';
-  ctx.fillRect(cx - 18, cy - 14, 36, 18);
-  ctx.fillRect(cx - 22, cy - 26, 12, 14);
-  ctx.fillRect(cx + 10, cy - 26, 12, 14);
-  ctx.fillRect(cx - 6, cy - 32, 12, 20);
-  ctx.fillStyle = C.red5;
-  ctx.beginPath(); ctx.moveTo(cx, cy - 32); ctx.lineTo(cx, cy - 44); ctx.lineTo(cx + 9, cy - 40); ctx.lineTo(cx, cy - 37); ctx.fill();
+  ctx.beginPath();
+  ctx.rect(cx - 18, cy - 14, 36, 18); ctx.rect(cx - 22, cy - 26, 12, 14); ctx.rect(cx + 10, cy - 26, 12, 14); ctx.rect(cx - 6, cy - 32, 12, 20);
+  inked(ctx, '#e8c27a', 1.6);
+  ctx.beginPath(); ctx.moveTo(cx, cy - 32); ctx.lineTo(cx, cy - 44); ctx.lineTo(cx + 9, cy - 40); ctx.lineTo(cx, cy - 37); inked(ctx, C.red5, 1.2);
   // Bucket and spade
-  ctx.fillStyle = '#4aa3df';
-  ctx.beginPath(); ctx.moveTo(s.x + 40, s.y + 30); ctx.lineTo(s.x + 58, s.y + 30); ctx.lineTo(s.x + 55, s.y + 50); ctx.lineTo(s.x + 43, s.y + 50); ctx.fill();
-  ctx.strokeStyle = C.red5; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.moveTo(s.x + 260, s.y + 40); ctx.lineTo(s.x + 280, s.y + 62); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(s.x + 40, s.y + 30); ctx.lineTo(s.x + 58, s.y + 30); ctx.lineTo(s.x + 55, s.y + 50); ctx.lineTo(s.x + 43, s.y + 50); ctx.closePath(); inked(ctx, '#4aa3df', 1.6);
+  ctx.beginPath(); ctx.moveTo(s.x + 260, s.y + 40); ctx.lineTo(s.x + 280, s.y + 62); inkLine(ctx, C.red5, 3, 1.2);
 }
 
 function paintCourt(ctx) {
   const c = COURT;
-  ctx.fillStyle = '#7fcca5';
-  roundRect(ctx, c.x, c.y, c.w, c.h, 14); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+  roundRect(ctx, c.x, c.y, c.w, c.h, 14); ctx.fillStyle = '#7fcca5'; ctx.fill();
+  ctx.fillStyle = dots(ctx, '#55b386', { cell: 6, r: 1.5, angle: 0.5 }); ctx.fill();
+  inked(ctx, null, 2.6);
+  ctx.strokeStyle = '#ffffff';
   ctx.lineWidth = 3;
   roundRect(ctx, c.x + 12, c.y + 12, c.w - 24, c.h - 24, 6); ctx.stroke();
   ctx.strokeRect(c.hoopX - 50, c.y + 12, 100, 120);
@@ -318,105 +296,95 @@ function drawTower(ctx) {
   const t = SLIDE.tower;
   const hgt = 46;
   // Posts
-  ctx.fillStyle = '#a8703f';
   for (const [x, y] of [[t.x, t.y], [t.x + t.w - 8, t.y], [t.x, t.y + t.h - 8], [t.x + t.w - 8, t.y + t.h - 8]]) {
-    ctx.fillRect(x, y - hgt, 8, hgt + 8);
+    ctx.beginPath(); ctx.rect(x, y - hgt, 8, hgt + 8); inked(ctx, '#c8632f', 1.8);
   }
   // Ladder up the back
   const l = SLIDE.ladder;
-  ctx.strokeStyle = '#8a5a30';
-  ctx.lineWidth = 4;
   ctx.beginPath();
   ctx.moveTo(l.x + 4, l.y - 6); ctx.lineTo(l.x + 4, t.y - hgt + 6);
   ctx.moveTo(l.x + l.w - 4, l.y - 6); ctx.lineTo(l.x + l.w - 4, t.y - hgt + 6);
-  ctx.stroke();
-  ctx.lineWidth = 3;
+  inkLine(ctx, '#8a5a30', 3.4, 1.2);
   for (let y = l.y - 4; y > t.y - hgt; y -= 10) {
-    ctx.beginPath(); ctx.moveTo(l.x + 4, y); ctx.lineTo(l.x + l.w - 4, y); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(l.x + 4, y); ctx.lineTo(l.x + l.w - 4, y); inkLine(ctx, '#8a5a30', 2.4, 1);
   }
-  // Deck
-  ctx.fillStyle = '#e7b56d';
-  roundRect(ctx, t.x - 4, t.y - hgt - 4, t.w + 8, t.h + 8, 6); ctx.fill();
-  ctx.strokeStyle = '#c38d4a'; ctx.lineWidth = 2;
+  // Deck, with a front face so it reads as raised
+  ctx.beginPath(); ctx.rect(t.x - 4, t.y + t.h - hgt + 2, t.w + 8, 9); inked(ctx, '#a4501f', 2);
+  roundRect(ctx, t.x - 4, t.y - hgt - 4, t.w + 8, t.h + 8, 6); inked(ctx, '#e7b56d', 2.4);
+  ctx.strokeStyle = '#b5773a'; ctx.lineWidth = 1.6;
   for (let x = t.x + 10; x < t.x + t.w; x += 14) {
     ctx.beginPath(); ctx.moveTo(x, t.y - hgt - 2); ctx.lineTo(x, t.y + t.h - hgt + 2); ctx.stroke();
   }
-  // Front face so the deck reads as raised
-  ctx.fillStyle = '#c38d4a';
-  ctx.fillRect(t.x - 4, t.y + t.h - hgt + 4, t.w + 8, 7);
   // Railing
-  ctx.strokeStyle = C.primary6; ctx.lineWidth = 4;
   ctx.beginPath();
   ctx.moveTo(t.x - 2, t.y + t.h - hgt); ctx.lineTo(t.x - 2, t.y - hgt - 18); ctx.lineTo(t.x + t.w + 2, t.y - hgt - 18); ctx.lineTo(t.x + t.w + 2, t.y + t.h - hgt);
-  ctx.stroke();
+  inkLine(ctx, C.primary6, 3.4, 1.3);
   // Striped canopy in CoFee green
   const cy = t.y - hgt - 52;
   for (let i = 0; i < 6; i++) {
-    ctx.fillStyle = i % 2 ? '#ffffff' : C.primary5;
     ctx.beginPath();
     const x0 = t.x - 10 + (i * (t.w + 20)) / 6;
     const x1 = t.x - 10 + ((i + 1) * (t.w + 20)) / 6;
     ctx.moveTo(t.x + t.w / 2, cy - 18);
     ctx.lineTo(x0, cy + 16);
     ctx.lineTo(x1, cy + 16);
-    ctx.fill();
+    ctx.closePath();
+    inked(ctx, i % 2 ? '#ffffff' : C.primary5, 1.6);
   }
-  ctx.fillStyle = C.primary8;
-  ctx.fillRect(t.x - 10, cy + 14, t.w + 20, 5);
+  ctx.beginPath(); ctx.rect(t.x - 10, cy + 14, t.w + 20, 6); inked(ctx, C.primary8, 1.8);
 }
 
 function drawChute(ctx) {
   const c = SLIDE.chute;
   const topY = c.y - 46 + 8;
   const botY = c.y + c.h + 18;
-  ctx.fillStyle = C.yellow7;
   ctx.beginPath();
   ctx.moveTo(c.x - 3, topY);
   ctx.bezierCurveTo(c.x - 3, topY + 80, c.x - 6, botY - 60, c.x - 8, botY);
   ctx.lineTo(c.x + c.w + 8, botY);
   ctx.bezierCurveTo(c.x + c.w + 6, botY - 60, c.x + c.w + 3, topY + 80, c.x + c.w + 3, topY);
-  ctx.fill();
-  ctx.fillStyle = C.yellow6;
+  ctx.closePath();
+  inked(ctx, C.yellow7, 2.4);
   ctx.beginPath();
   ctx.moveTo(c.x + 4, topY);
   ctx.bezierCurveTo(c.x + 4, topY + 80, c.x + 1, botY - 60, c.x, botY - 4);
   ctx.lineTo(c.x + c.w, botY - 4);
   ctx.bezierCurveTo(c.x + c.w - 1, botY - 60, c.x + c.w - 4, topY + 80, c.x + c.w - 4, topY);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.6)';
-  ctx.lineWidth = 3;
+  ctx.closePath();
+  ctx.fillStyle = C.yellow6; ctx.fill();
+  // Shade down the right of the chute, as a red-orange dot screen
+  ctx.save(); ctx.clip();
+  ctx.fillStyle = dots(ctx, '#e0892f', { cell: 5, r: 1.4, angle: 0.3 });
+  ctx.fillRect(c.x + c.w * 0.55, topY, c.w, botY - topY);
+  ctx.restore();
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2.6;
   ctx.beginPath();
-  ctx.moveTo(c.x + 12, topY + 6); ctx.bezierCurveTo(c.x + 12, topY + 80, c.x + 10, botY - 60, c.x + 10, botY - 10);
+  ctx.moveTo(c.x + 10, topY + 6); ctx.bezierCurveTo(c.x + 10, topY + 80, c.x + 8, botY - 60, c.x + 8, botY - 10);
   ctx.stroke();
 }
 
 function drawSwingFrame(ctx, t, state) {
   const s = SWINGS;
   const top = s.y - 74;
-  ctx.strokeStyle = C.red5;
-  ctx.lineWidth = 6;
-  ctx.lineCap = 'round';
   for (const x of s.posts) {
     ctx.beginPath();
     ctx.moveTo(x - 12, s.y + 4); ctx.lineTo(x, top); ctx.lineTo(x + 12, s.y + 4);
-    ctx.stroke();
+    inkLine(ctx, C.red5, 5, 1.4);
   }
-  ctx.strokeStyle = C.red8;
-  ctx.lineWidth = 7;
-  ctx.beginPath(); ctx.moveTo(s.x1 - 6, top); ctx.lineTo(s.x2 + 6, top); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(s.x1 - 6, top); ctx.lineTo(s.x2 + 6, top); inkLine(ctx, C.red8, 6, 1.4);
   // Seats, swinging toward and away from the viewer. An occupied seat is
   // drawn here too; the student sits on it in students.js.
   s.seats.forEach((x, i) => {
     const seat = swingSeatPos(i, state.swingPhase[i], state.swingAmp[i]);
     const sy = seat.y - seat.z;
-    ctx.strokeStyle = '#6b6b6b';
-    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
     ctx.moveTo(x - 9, top); ctx.lineTo(x - 9, sy - 14);
     ctx.moveTo(x + 9, top); ctx.lineTo(x + 9, sy - 14);
     ctx.stroke();
-    ctx.fillStyle = C.neutral10;
-    roundRect(ctx, x - 12, sy - 17, 24, 6, 3); ctx.fill();
+    roundRect(ctx, x - 12, sy - 17, 24, 6, 3); inked(ctx, C.neutral10, 1.4);
   });
 }
 
@@ -432,66 +400,51 @@ function drawDome(ctx) {
   const d = DOME;
   const hgt = d.r * 0.95;
   const colors = [C.red5, C.yellow6, C.primary5, '#4aa3df'];
-  ctx.lineWidth = 4;
-  ctx.lineCap = 'round';
   // Meridians
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI;
     const rx = Math.abs(Math.cos(a)) * d.r;
-    ctx.strokeStyle = colors[i % 4];
     ctx.beginPath();
     ctx.ellipse(d.x, d.y, Math.max(rx, 1), hgt, 0, Math.PI, TAU);
-    ctx.stroke();
+    inkLine(ctx, colors[i % 4], 3.2, 1.1);
   }
   // Parallels
   for (let j = 0; j < 4; j++) {
     const f = j / 4;
     const r = d.r * Math.cos(f * Math.PI * 0.5);
     const y = d.y - hgt * Math.sin(f * Math.PI * 0.5);
-    ctx.strokeStyle = colors[(j + 1) % 4];
     ctx.beginPath();
     ctx.ellipse(d.x, y, r, r * 0.42, 0, 0, TAU);
-    ctx.stroke();
+    inkLine(ctx, colors[(j + 1) % 4], 3.2, 1.1);
   }
-  ctx.fillStyle = C.yellow6;
-  ctx.beginPath(); ctx.arc(d.x, d.y - hgt, 6, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.arc(d.x, d.y - hgt, 6, 0, TAU); inked(ctx, C.yellow6, 1.8);
 }
 
 function drawSeesaw(ctx, tilt) {
   const s = SEESAW;
-  shadow(ctx, s.x, s.y + 8, s.len / 2 + 6, 9, 0.14);
-  ctx.fillStyle = '#7b7b7b';
-  ctx.beginPath(); ctx.moveTo(s.x - 14, s.y + 6); ctx.lineTo(s.x, s.y - 14); ctx.lineTo(s.x + 14, s.y + 6); ctx.fill();
+  shadow(ctx, s.x, s.y + 8, s.len / 2 + 6, 9);
+  ctx.beginPath(); ctx.moveTo(s.x - 14, s.y + 6); ctx.lineTo(s.x, s.y - 14); ctx.lineTo(s.x + 14, s.y + 6); ctx.closePath(); inked(ctx, '#7b7b7b', 1.8);
   const dy = Math.sin(tilt) * 16;
   const hx = s.len / 2;
-  ctx.strokeStyle = C.primary7;
-  ctx.lineWidth = 10;
-  ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(s.x - hx, s.y - 14 - dy); ctx.lineTo(s.x + hx, s.y - 14 + dy); ctx.stroke();
-  ctx.strokeStyle = C.primary5;
-  ctx.lineWidth = 6;
-  ctx.beginPath(); ctx.moveTo(s.x - hx, s.y - 15 - dy); ctx.lineTo(s.x + hx, s.y - 15 + dy); ctx.stroke();
-  ctx.fillStyle = C.yellow6;
+  ctx.beginPath(); ctx.moveTo(s.x - hx, s.y - 14 - dy); ctx.lineTo(s.x + hx, s.y - 14 + dy); inkLine(ctx, C.primary5, 8, 1.5);
+  ctx.strokeStyle = C.primary7; ctx.lineWidth = 2.4;
+  ctx.beginPath(); ctx.moveTo(s.x - hx, s.y - 11.5 - dy); ctx.lineTo(s.x + hx, s.y - 11.5 + dy); ctx.stroke();
   for (const side of [-1, 1]) {
     const x = s.x + side * (hx - 26);
     const y = s.y - 14 + side * dy * ((hx - 26) / hx);
-    ctx.fillRect(x - 2, y - 12, 4, 10);
-    ctx.fillRect(x - 7, y - 14, 14, 4);
+    ctx.beginPath(); ctx.rect(x - 2, y - 12, 4, 10); ctx.rect(x - 7, y - 14, 14, 4); inked(ctx, C.yellow6, 1.2);
   }
 }
 
 function drawHoop(ctx) {
   const c = COURT;
-  ctx.fillStyle = '#5d6b73';
-  ctx.fillRect(c.hoopX - 3, c.hoopY - 90, 6, 86);
-  shadow(ctx, c.hoopX, c.hoopY, 14, 5, 0.2);
-  ctx.fillStyle = '#ffffff';
-  roundRect(ctx, c.hoopX - 46, c.hoopY - 112, 92, 54, 5); ctx.fill();
+  shadow(ctx, c.hoopX, c.hoopY, 14, 5);
+  ctx.beginPath(); ctx.rect(c.hoopX - 3, c.hoopY - 90, 6, 86); inked(ctx, '#5d6b73', 1.6);
+  roundRect(ctx, c.hoopX - 46, c.hoopY - 112, 92, 54, 5); inked(ctx, '#ffffff', 2.4);
   ctx.strokeStyle = C.red5; ctx.lineWidth = 3;
   ctx.strokeRect(c.hoopX - 16, c.hoopY - 96, 32, 24);
-  ctx.strokeStyle = '#ff8a3d'; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.ellipse(c.hoopX, c.hoopY - 62, 15, 5, 0, 0, TAU); ctx.stroke();
-  ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.ellipse(c.hoopX, c.hoopY - 62, 15, 5, 0, 0, TAU); inkLine(ctx, '#ff8a3d', 2.6, 1);
+  ctx.strokeStyle = INK; ctx.lineWidth = 0.9;
   for (let i = -2; i <= 2; i++) {
     ctx.beginPath(); ctx.moveTo(c.hoopX + i * 6, c.hoopY - 60); ctx.lineTo(c.hoopX + i * 4, c.hoopY - 46); ctx.stroke();
   }
@@ -499,35 +452,32 @@ function drawHoop(ctx) {
 
 function drawMerry(ctx, spin) {
   const m = MERRY;
-  ctx.fillStyle = '#7b7b7b';
-  ctx.beginPath(); ctx.ellipse(m.x, m.y + 6, m.r, m.r * 0.55, 0, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(m.x, m.y + 6, m.r, m.r * 0.55, 0, 0, TAU); inked(ctx, '#7b7b7b', 2.4);
   const colors = [C.red5, C.yellow6, C.primary5, '#4aa3df', C.red5, C.yellow6];
   for (let i = 0; i < 6; i++) {
     ctx.fillStyle = colors[i];
     ctx.beginPath();
     ctx.moveTo(m.x, m.y);
     ctx.ellipse(m.x, m.y, m.r, m.r * 0.55, 0, spin + (i / 6) * TAU, spin + ((i + 1) / 6) * TAU);
+    ctx.closePath();
     ctx.fill();
+    inked(ctx, null, 1.4);
   }
-  ctx.strokeStyle = '#e6e6e6'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.ellipse(m.x, m.y, m.r, m.r * 0.55, 0, 0, TAU); inked(ctx, null, 2.4);
   for (let i = 0; i < 3; i++) {
     const a = spin + (i / 3) * TAU + 0.5;
     const x = m.x + Math.cos(a) * m.r * 0.7, y = m.y + Math.sin(a) * m.r * 0.38;
-    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - 22); ctx.lineTo(m.x, m.y - 26); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - 22); ctx.lineTo(m.x, m.y - 26); inkLine(ctx, '#e6e6e6', 2.4, 1);
   }
-  ctx.fillStyle = '#ffffff';
-  ctx.beginPath(); ctx.arc(m.x, m.y - 26, 5, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.arc(m.x, m.y - 26, 5, 0, TAU); inked(ctx, '#ffffff', 1.6);
 }
 
 function drawFountain(ctx, t) {
   const f = FOUNTAIN;
-  ctx.fillStyle = '#9aa7ad';
-  ctx.beginPath(); ctx.ellipse(f.x, f.y, f.r, f.r * 0.6, 0, 0, TAU); ctx.fill();
-  ctx.fillStyle = '#7fd0f2';
-  ctx.beginPath(); ctx.ellipse(f.x, f.y - 2, f.r - 5, f.r * 0.42, 0, 0, TAU); ctx.fill();
-  ctx.fillStyle = '#c4cdd1';
-  ctx.fillRect(f.x - 3, f.y - 26, 6, 24);
-  ctx.strokeStyle = 'rgba(127, 208, 242, 0.9)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.ellipse(f.x, f.y, f.r, f.r * 0.6, 0, 0, TAU); inked(ctx, '#9aa7ad', 2.2);
+  ctx.beginPath(); ctx.ellipse(f.x, f.y - 2, f.r - 5, f.r * 0.42, 0, 0, TAU); inked(ctx, '#7fd0f2', 1.2);
+  ctx.beginPath(); ctx.rect(f.x - 3, f.y - 26, 6, 24); inked(ctx, '#c4cdd1', 1.4);
+  ctx.strokeStyle = '#2b8fc4'; ctx.lineWidth = 2;
   const wob = Math.sin(t * 6) * 1.5;
   ctx.beginPath(); ctx.moveTo(f.x, f.y - 26); ctx.quadraticCurveTo(f.x + 10, f.y - 40 + wob, f.x + 14, f.y - 8); ctx.stroke();
 }
@@ -536,25 +486,26 @@ function drawPlayhouse(ctx) {
   const p = PLAYHOUSE;
   const wallH = 40;
   // Walls rise from the footprint's front edge
-  ctx.fillStyle = '#fff4dc';
-  ctx.fillRect(p.x, p.y + p.h - wallH - p.h * 0.55, p.w, wallH + p.h * 0.55);
-  ctx.fillStyle = '#efdcb5';
-  ctx.fillRect(p.x, p.y + p.h - 8, p.w, 8);
+  ctx.beginPath(); ctx.rect(p.x, p.y + p.h - wallH - p.h * 0.55, p.w, wallH + p.h * 0.55); inked(ctx, '#fff4dc', 2.6);
+  // Shade down the right-hand wall
+  ctx.fillStyle = dots(ctx, '#d9b97a', { cell: 5, r: 1.3, angle: 0.6 });
+  ctx.fillRect(p.x + p.w - 22, p.y + p.h - wallH - p.h * 0.55 + 2, 20, wallH + p.h * 0.55 - 4);
+  ctx.beginPath(); ctx.rect(p.x, p.y + p.h - 8, p.w, 8); inked(ctx, '#efdcb5', 2);
   // Door and window
-  ctx.fillStyle = C.primary8;
-  roundRect(ctx, p.x + 14, p.y + p.h - 34, 20, 34, 8); ctx.fill();
-  ctx.fillStyle = '#9fd8f5';
-  ctx.fillRect(p.x + 52, p.y + p.h - 32, 26, 18);
-  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
-  ctx.strokeRect(p.x + 52, p.y + p.h - 32, 26, 18);
+  roundRect(ctx, p.x + 14, p.y + p.h - 34, 20, 34, 8); inked(ctx, C.primary8, 2);
+  ctx.beginPath(); ctx.rect(p.x + 52, p.y + p.h - 32, 26, 18); inked(ctx, '#9fd8f5', 2);
+  ctx.beginPath(); ctx.moveTo(p.x + 65, p.y + p.h - 32); ctx.lineTo(p.x + 65, p.y + p.h - 14); ctx.moveTo(p.x + 52, p.y + p.h - 23); ctx.lineTo(p.x + 78, p.y + p.h - 23); ctx.lineWidth = 1.4; ctx.stroke();
   // Roof
   const roofY = p.y + p.h - wallH - p.h * 0.55;
-  ctx.fillStyle = C.primary6;
   ctx.beginPath();
   ctx.moveTo(p.x - 10, roofY + 6); ctx.lineTo(p.x + p.w / 2, roofY - 34); ctx.lineTo(p.x + p.w + 10, roofY + 6);
-  ctx.fill();
-  ctx.fillStyle = C.primary8;
-  ctx.fillRect(p.x - 10, roofY + 4, p.w + 20, 5);
+  ctx.closePath();
+  inked(ctx, C.primary6, 2.6);
+  ctx.save(); ctx.clip();
+  ctx.fillStyle = dots(ctx, C.primary8, { cell: 5, r: 1.4, angle: 0.6 });
+  ctx.fillRect(p.x + p.w / 2, roofY - 34, p.w, 44);
+  ctx.restore();
+  ctx.beginPath(); ctx.rect(p.x - 10, roofY + 4, p.w + 20, 6); inked(ctx, C.primary8, 2);
   // Dream School, where the fees are due: a name board on the wall
   // front, sized to its text and kept inside the wall.
   const label = 'DREAM SCHOOL';
@@ -568,12 +519,9 @@ function drawPlayhouse(ctx) {
   const plateH = size + 8;
   const plateX = p.x + (p.w - plateW) / 2;
   const plateY = roofY + 14;
-  ctx.fillStyle = 'rgba(0,0,0,0.12)';
-  roundRect(ctx, plateX + 1, plateY + 2, plateW, plateH, 4); ctx.fill();
-  ctx.fillStyle = C.yellow6;
-  roundRect(ctx, plateX, plateY, plateW, plateH, 4); ctx.fill();
-  ctx.strokeStyle = C.primary8; ctx.lineWidth = 1.5;
-  roundRect(ctx, plateX, plateY, plateW, plateH, 4); ctx.stroke();
+  ctx.fillStyle = INK;
+  roundRect(ctx, plateX + 2, plateY + 2, plateW, plateH, 3); ctx.fill();
+  roundRect(ctx, plateX, plateY, plateW, plateH, 3); inked(ctx, C.yellow6, 1.6);
   ctx.fillStyle = C.neutral10;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -597,32 +545,32 @@ function drawHedge(ctx, h, state, t, sprite) {
 
 function drawHedgeShape(ctx, h) {
   const hgt = 22;
-  ctx.fillStyle = '#3f8a52';
-  roundRect(ctx, h.x, h.y - hgt, h.w, h.h + hgt, 10); ctx.fill();
-  ctx.fillStyle = '#58a868';
+  roundRect(ctx, h.x, h.y - hgt, h.w, h.h + hgt, 10); inked(ctx, '#3f8a52', 2.4);
+  ctx.save(); ctx.clip();
+  ctx.fillStyle = dots(ctx, '#1e5a40', { cell: 5, r: 1.4, angle: 0.8 });
+  ctx.fillRect(h.x, h.y + h.h * 0.45, h.w, h.h);
+  ctx.restore();
   const step = 16;
   if (h.w > h.h) {
-    for (let x = h.x + 8; x < h.x + h.w; x += step) { ctx.beginPath(); ctx.arc(x, h.y - hgt + 6, 10, 0, TAU); ctx.fill(); }
+    for (let x = h.x + 8; x < h.x + h.w; x += step) { ctx.beginPath(); ctx.arc(x, h.y - hgt + 6, 10, Math.PI, TAU); inked(ctx, '#58a868', 1.6); }
   } else {
-    for (let y = h.y - hgt + 8; y < h.y + h.h - 4; y += step) { ctx.beginPath(); ctx.arc(h.x + h.w / 2, y, 12, 0, TAU); ctx.fill(); }
+    for (let y = h.y - hgt + 8; y < h.y + h.h - 4; y += step) { ctx.beginPath(); ctx.arc(h.x + h.w / 2, y, 12, Math.PI * 0.9, Math.PI * 2.1); inked(ctx, '#58a868', 1.6); }
   }
 }
 
 function drawBench(ctx, b) {
-  ctx.fillStyle = '#8a5a30';
   const horizontal = b.w > b.h;
+  const r = (x, y, w, h, fill) => { ctx.beginPath(); ctx.rect(x, y, w, h); inked(ctx, fill, 1.6); };
   if (horizontal) {
-    ctx.fillRect(b.x + 4, b.y - 4, 5, b.h + 4);
-    ctx.fillRect(b.x + b.w - 9, b.y - 4, 5, b.h + 4);
-    ctx.fillStyle = '#c98d52';
-    ctx.fillRect(b.x, b.y - 8, b.w, 6);
-    ctx.fillRect(b.x, b.y, b.w, 6);
+    r(b.x + 4, b.y - 4, 5, b.h + 4, '#8a5a30');
+    r(b.x + b.w - 9, b.y - 4, 5, b.h + 4, '#8a5a30');
+    r(b.x, b.y - 8, b.w, 6, '#c8632f');
+    r(b.x, b.y, b.w, 6, '#c8632f');
   } else {
-    ctx.fillRect(b.x - 2, b.y + 4, b.w + 4, 5);
-    ctx.fillRect(b.x - 2, b.y + b.h - 9, b.w + 4, 5);
-    ctx.fillStyle = '#c98d52';
-    ctx.fillRect(b.x, b.y - 6, 6, b.h);
-    ctx.fillRect(b.x + 9, b.y - 6, 6, b.h);
+    r(b.x - 2, b.y + 4, b.w + 4, 5, '#8a5a30');
+    r(b.x - 2, b.y + b.h - 9, b.w + 4, 5, '#8a5a30');
+    r(b.x, b.y - 6, 6, b.h, '#c8632f');
+    r(b.x + 9, b.y - 6, 6, b.h, '#c8632f');
   }
 }
 
@@ -641,19 +589,48 @@ function drawBush(ctx, b, state, t, sprite) {
   ctx.restore();
 }
 
+// One leafy clump: an irregular lobed outline (not a circle), shaded on its
+// lower-right with a dot screen and lit on its upper-left.
+function clump(ctx, x, y, r, seed, base, lit) {
+  const rand = rng(seed);
+  const n = 9;
+  const pts = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * TAU + rand() * 0.3;
+    const k = 0.86 + rand() * 0.22;
+    pts.push([x + Math.cos(a) * r * k, y + Math.sin(a) * r * k * 0.92]);
+  }
+  const outline = () => {
+    ctx.beginPath();
+    for (let i = 0; i < n; i++) {
+      const [x0, y0] = pts[i], [x1, y1] = pts[(i + 1) % n];
+      const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+      const ox = (mx - x) * 0.28, oy = (my - y) * 0.28;
+      if (i === 0) ctx.moveTo(x0, y0);
+      ctx.quadraticCurveTo(mx + ox, my + oy, x1, y1);
+    }
+    ctx.closePath();
+  };
+  outline(); ctx.fillStyle = base; ctx.fill();
+  ctx.save(); outline(); ctx.clip();
+  ctx.fillStyle = dots(ctx, '#1e5a40', { cell: 5, r: 1.5, angle: 0.8 });
+  ctx.beginPath(); ctx.arc(x + r * 0.55, y + r * 0.5, r * 1.05, 0, TAU); ctx.fill();
+  ctx.fillStyle = lit;
+  ctx.beginPath(); ctx.ellipse(x - r * 0.35, y - r * 0.4, r * 0.42, r * 0.24, -0.5, 0, TAU); ctx.fill();
+  ctx.restore();
+  outline(); inked(ctx, null, 2.4);
+  // A couple of inked leaf marks inside
+  ctx.lineWidth = 1.4;
+  ctx.beginPath(); ctx.arc(x - r * 0.15, y + r * 0.1, r * 0.3, 3.6, 5.2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(x + r * 0.35, y - r * 0.15, r * 0.22, 3.6, 5.2); ctx.stroke();
+}
+
 function drawBushShape(ctx, b) {
-  ctx.fillStyle = '#3f8a52';
-  ctx.beginPath(); ctx.arc(b.x, b.y - 4, b.r, 0, TAU); ctx.fill();
-  ctx.fillStyle = '#58a868';
-  ctx.beginPath(); ctx.arc(b.x - b.r * 0.35, b.y - b.r * 0.5, b.r * 0.6, 0, TAU); ctx.fill();
-  ctx.beginPath(); ctx.arc(b.x + b.r * 0.4, b.y - b.r * 0.4, b.r * 0.5, 0, TAU); ctx.fill();
-  ctx.fillStyle = '#ffb3c1';
-  ctx.beginPath(); ctx.arc(b.x + 4, b.y - b.r * 0.7, 2.2, 0, TAU); ctx.fill();
+  clump(ctx, b.x, b.y - 4, b.r, Math.round(b.x * 7 + b.y), '#3f9656', '#8fd18a');
 }
 
 function drawTree(ctx, t, state, sprite) {
-  ctx.fillStyle = '#8a5a30';
-  ctx.fillRect(t.x - 5, t.y - 26, 10, 30);
+  ctx.beginPath(); ctx.rect(t.x - 5, t.y - 26, 10, 30); inked(ctx, '#8a5a30', 1.8);
   // Let Latte show through a canopy she's standing under.
   const p = state.player;
   const under = p && Math.abs(p.x - t.x) < t.r && p.y < t.y && p.y > t.y - t.r * 1.6;
@@ -664,11 +641,5 @@ function drawTree(ctx, t, state, sprite) {
 
 function drawCanopy(ctx, t) {
   const cy = t.y - t.r - 14;
-  ctx.fillStyle = '#2f7a46';
-  ctx.beginPath(); ctx.arc(t.x, cy + 6, t.r, 0, TAU); ctx.fill();
-  ctx.fillStyle = '#3f9656';
-  ctx.beginPath(); ctx.arc(t.x - t.r * 0.3, cy - t.r * 0.15, t.r * 0.72, 0, TAU); ctx.fill();
-  ctx.beginPath(); ctx.arc(t.x + t.r * 0.35, cy - t.r * 0.05, t.r * 0.62, 0, TAU); ctx.fill();
-  ctx.fillStyle = '#56ad6a';
-  ctx.beginPath(); ctx.arc(t.x - t.r * 0.25, cy - t.r * 0.35, t.r * 0.35, 0, TAU); ctx.fill();
+  clump(ctx, t.x, cy, t.r * 1.05, Math.round(t.x * 13 + t.y), '#2f8a4a', '#7cc96a');
 }
