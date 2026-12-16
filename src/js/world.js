@@ -52,8 +52,7 @@ export const TREES = [
 
 export const BENCHES = [
   { x: 514, y: 604, w: 70, h: 18 },
-  { x: 582, y: 1124, w: 70, h: 18 },
-  { x: 880, y: 300, w: 70, h: 18 }
+  { x: 582, y: 1124, w: 70, h: 18 }
 ];
 
 // Bushes are soft: walk (slowly) right through them. They still block sight,

@@ -59,7 +59,7 @@ export const CONFIG = {
     staminaMax: 100,
     staminaDrain: 21,
     staminaRegen: 14,
-    windedTime: 1.25,
+    windedTime: 2.5, // seconds; a tired student is your window to strike
     windedSpeed: 52,
     // Spotting Latte, they bolt: this much faster for the first panicBurst seconds.
     panicSpeed: 2,

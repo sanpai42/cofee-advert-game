@@ -41,7 +41,7 @@ export class Score {
   }
 
   // A bonk landed. combo: 1 for a lone bonk, 2+ inside the combo window.
-  // assist: the tool's name ('hoop', 'slide', 'seesaw') or false.
+  // assist: the tool's name ('hoop', 'slide', 'seesaw', 'swing') or false.
   bonk({ combo = 1, assist = false } = {}) {
     const S = CONFIG.score;
     let points = S.bonk;
@@ -63,15 +63,16 @@ export class Score {
     return points;
   }
 
-  // The round is over. Returns the speed bonus (0 unless won).
-  finish({ won, elapsed }) {
+  // The round is over. Returns the speed bonus (0 unless won). An unranked
+  // round (easy mode) still scores, but never touches the best.
+  finish({ won, elapsed, ranked = true }) {
     const S = CONFIG.score;
     const speed = won ? Math.max(0, Math.round((S.par - elapsed) * S.perSecond)) : 0;
     this.parts.speed = speed;
     this.total += speed;
     this.ms = won ? Math.round(elapsed * 1000) : null;
     this.prevBest = { score: this.best, ms: this.bestMs };
-    if (beats({ score: this.total, ms: this.ms }, this.prevBest)) {
+    if (ranked && beats({ score: this.total, ms: this.ms }, this.prevBest)) {
       this.isNewBest = this.best > 0;
       this.best = this.total;
       this.bestMs = this.ms;

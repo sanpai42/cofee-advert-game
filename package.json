@@ -9,7 +9,8 @@
     "build": "node build.mjs",
     "smoke": "node build.mjs && node scripts/smoke.mjs",
     "equipment": "node build.mjs && node scripts/equipment.mjs",
-    "perf": "node build.mjs && node scripts/perf.mjs"
+    "perf": "node build.mjs && node scripts/perf.mjs",
+    "mock:hs": "node scripts/mock-highscores.mjs"
   },
   "devDependencies": {
     "@fontsource-variable/dm-sans": "^5.3.1",

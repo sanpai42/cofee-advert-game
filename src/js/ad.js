@@ -16,6 +16,12 @@ function mraid() {
   return typeof window.mraid !== 'undefined' ? window.mraid : null;
 }
 
+// Inside an ad network's container (rather than a plain browser page).
+// Anything that would touch the network stays off here.
+export function inAdContainer() {
+  return !!(mraid() || window.FbPlayableAd || window.ExitApi);
+}
+
 export const platform = (() => {
   const ua = navigator.userAgent || '';
   if (/android/i.test(ua)) return 'android';

@@ -88,7 +88,7 @@ const MOCKS = {
 };
 
 export class Endcard {
-  constructor(root, { onCta, onDemo, onReplay, onTab }) {
+  constructor(root, { onCta, onDemo, onReplay, onMode, onTab }) {
     this.root = root;
     this.tab = 0;
     this.timer = null;
@@ -99,6 +99,7 @@ export class Endcard {
           <div class="ec-brand">${WORDMARK_SVG}</div>
           <p class="ec-result" data-result></p>
           <div class="ec-score" data-score></div>
+          <div class="ec-global" data-global hidden></div>
           <div class="ec-hero">
             <div class="ec-hearts" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
             ${REFORMED_LATTE}
@@ -124,19 +125,26 @@ export class Endcard {
             <button class="btn btn-primary" data-cta>Get CoFee</button>
             <button class="btn btn-ghost" data-demo>Book a demo</button>
           </div>
-          <button class="ec-replay" data-replay>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z" fill="currentColor"/></svg>
-            Play again
-          </button>
+          <div class="ec-again">
+            <button class="ec-replay" data-replay>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z" fill="currentColor"/></svg>
+              Play again
+            </button>
+            <button class="ec-mode" data-mode></button>
+          </div>
         </div>
       </div>`;
 
     this.resultEl = root.querySelector('[data-result]');
     this.scoreEl = root.querySelector('[data-score]');
+    // The global board's block (leaderboard.js fills it, or leaves it hidden).
+    this.globalEl = root.querySelector('[data-global]');
     this.hookEl = root.querySelector('.ec-hook');
     root.querySelector('[data-cta]').addEventListener('click', onCta);
     root.querySelector('[data-demo]').addEventListener('click', onDemo);
     root.querySelector('[data-replay]').addEventListener('click', onReplay);
+    this.modeEl = root.querySelector('[data-mode]');
+    this.modeEl.addEventListener('click', onMode);
     root.querySelectorAll('[data-tab]').forEach((b) =>
       b.addEventListener('click', () => {
         this.userPicked = true;
@@ -153,7 +161,7 @@ export class Endcard {
     this.root.querySelectorAll('[data-panel]').forEach((p, j) => p.classList.toggle('is-on', i === j));
   }
 
-  show({ won, gaveUp, bonked, total, ms = null, score = 0, best = 0, bestMs = null, prevBest = null, newBest = false }) {
+  show({ won, gaveUp, bonked, total, ms = null, score = 0, best = 0, bestMs = null, prevBest = null, newBest = false, easy = false }) {
     this.resultEl.innerHTML = won
       ? `You bonked all ${total} in <b>${formatTime(ms)}</b>. CoFee collects in one tap.`
       : gaveUp
@@ -164,9 +172,12 @@ export class Endcard {
     const fmt = (n) => Math.round(n).toLocaleString('en-US');
     const time = (t) => (t == null ? '' : formatTime(t));
     const tiedPrev = newBest && prevBest && prevBest.score === score && prevBest.ms != null && ms != null;
-    const tag = !newBest ? ''
+    const tag = easy ? '<p class="ec-new is-easy">EASY MODE <span>· not ranked</span></p>'
+      : !newBest ? ''
       : `<p class="ec-new">NEW HIGH SCORE!${tiedPrev ? ` <span>${formatTime(prevBest.ms - ms).replace('s', '')}s faster</span>` : ''}</p>`;
     this.scoreEl.classList.toggle('is-new', newBest);
+    this.scoreEl.classList.toggle('is-easy', easy);
+    this.modeEl.textContent = easy ? 'Play the timed game' : 'Easy mode: no timer';
     this.scoreEl.innerHTML = `${tag}
       <p class="ec-row"><span>Score</span><b>${fmt(score)}</b><i>${time(ms)}</i></p>
       <p class="ec-row is-high"><span>High score</span><b>${fmt(best)}</b><i>${time(bestMs)}</i></p>`;

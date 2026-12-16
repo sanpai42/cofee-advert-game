@@ -11,6 +11,7 @@ import { Audio } from './audio.js';
 import { Input } from './input.js';
 import { Player } from './player.js';
 import { Endcard } from './endcard.js';
+import { Board, onSwipe } from './leaderboard.js';
 import { paintGround, buildProps } from './render.js';
 import { createStudents, updateStudents, drawStudent, remaining, bonkable, bonk, sortKey, stun } from './students.js';
 import { Interactions } from './interact.js';
@@ -63,6 +64,7 @@ const hud = {
   scoreDelta: $('#scoredelta'),
   hint: $('#hint'),
   questBest: $('#questbest'),
+  easy: $('#easymode'),
   toast: $('#toast')
 };
 
@@ -70,11 +72,19 @@ const endcard = new Endcard($('#endcard'), {
   onCta: () => { audio.tap(); ad.openCta('store'); },
   onDemo: () => { audio.tap(); ad.openCta('demo'); },
   onReplay: () => { audio.tap(); restart(); },
+  onMode: () => { audio.tap(); easy = !easy; ad.track('easy_mode', { on: easy }); restart(); },
   onTab: (id) => { audio.tap(); ad.track('endcard_tab', { tab: id }); }
 });
 
+// The global high-score board: invisible unless its API answers.
+const board = new Board($('#app'), { onSound: () => audio.tap() });
+onSwipe($('#endcard'), 1, () => board.open());
+
 let students = [];
 let game = null;
+// Easy mode: no clock, just bonking for fun. It isn't ranked: no personal
+// best, no global board. Picked on the quest card; kept for replays.
+let easy = false;
 const score = new Score();
 // Returning players see the record to beat on the quest card.
 if (score.best > 0) {
@@ -90,6 +100,7 @@ const quality = new Quality(() => resize());
 function newGame() {
   return {
     phase: 'play', // play → ending → end
+    easy,
     timeLeft: CONFIG.startTime,
     elapsed: 0,
     bonked: 0,
@@ -141,6 +152,9 @@ function restart() {
   balls.length = 0;
   endcard.hide();
   endcardCovers = false;
+  input.usedKeys = false;
+  document.body.classList.toggle('is-easy', easy);
+  board.setContext(input.firstDone ? 'play' : 'quest');
   hud.root.classList.remove('is-hidden');
   hud.bonk.classList.remove('is-hidden');
   hud.giveup.classList.remove('is-hidden');
@@ -171,12 +185,28 @@ input.on('first', () => {
   audio.unlock();
   audio.startMusic();
   hud.hint.classList.add('is-gone');
+  board.setContext('play');
   // The quest card flies off; a comic shout kicks off the chase.
   setTimeout(() => fx.word("LET'S GO!", player.x, player.y - 70, { color: C.yellow6, size: 1.2 }), 250);
   ad.track('first_interaction');
 });
 
 input.on('bonk', () => tryBonk());
+
+// The quest card's Easy mode button (or E): start the round with no clock.
+function startEasy() {
+  if (input.firstDone) return;
+  easy = true;
+  game.easy = true;
+  document.body.classList.add('is-easy');
+  updateTimer();
+  ad.track('easy_mode', { on: true });
+  input.first();
+}
+hud.easy.addEventListener('click', (e) => { e.stopPropagation(); startEasy(); });
+window.addEventListener('keydown', (e) => {
+  if (e.key.toLowerCase() === 'e' && !input.firstDone && !e.target.closest?.('input, textarea')) startEasy();
+});
 
 input.on('tap', (sx, sy) => {
   if (game.phase !== 'play') return;
@@ -308,7 +338,7 @@ const playerHooks = {
   }
 };
 
-// assist: the tool that landed it ('hoop', 'slide', 'seesaw'), or false.
+// assist: the tool that landed it ('hoop', 'slide', 'seesaw', 'swing'), or false.
 // Assisted bonks pay a flat CONFIG.assistBonus in time and score extra.
 function landBonk(s, { assist = false } = {}) {
   // Knocked off the swing or see-saw: free the seat, land on the ground.
@@ -344,7 +374,7 @@ function landBonk(s, { assist = false } = {}) {
   showScore(points);
 
   const left = CONFIG.studentCount - game.bonked;
-  const bonus = left > 0 ? (assist ? CONFIG.assistBonus : timeBonus(s)) : 0;
+  const bonus = left > 0 && !game.easy ? (assist ? CONFIG.assistBonus : timeBonus(s)) : 0;
   if (bonus) {
     // Equipment bonks pay in full, even past the usual cap.
     const cap = assist ? CONFIG.timeCap + CONFIG.assistBonus : CONFIG.timeCap;
@@ -363,7 +393,7 @@ function landBonk(s, { assist = false } = {}) {
 
 let impactVictim = null;
 
-// Coming down off the slide or the see-saw: a slam that bonks anyone close.
+// Coming down off the slide, the see-saw or the swing: a slam that bonks anyone close.
 function landingSlam(x, y, tool) {
   fx.dust(x, y, 10);
   camera.addShake(6);
@@ -426,7 +456,7 @@ const interactions = new Interactions({
   camera,
   students: () => students,
   nearestBonkable,
-  slam: (x, y) => landingSlam(x, y, 'seesaw'),
+  slam: (x, y, tool) => landingSlam(x, y, tool),
   shoot,
   addTime(sec, cap = CONFIG.timeCap) {
     const before = game.timeLeft;
@@ -472,6 +502,7 @@ function showScore(points, label = '') {
 }
 
 function showTimeBonus(sec) {
+  if (game.easy) return;
   const el = hud.timeBonus;
   el.textContent = `+${sec}s`;
   el.classList.remove('is-on');
@@ -514,7 +545,7 @@ function finish(won, reason = won ? 'complete' : 'timeout') {
   input.release();
   hud.bonk.classList.add('is-hidden');
   hud.giveup.classList.add('is-hidden');
-  const speed = score.finish({ won, elapsed: game.elapsed });
+  const speed = score.finish({ won, elapsed: game.elapsed, ranked: !game.easy });
   if (speed) setTimeout(() => showScore(speed, 'SPEED'), 700);
   if (won) {
     game.slowmo = 0.3;
@@ -546,9 +577,25 @@ function showEndcard() {
     best: score.best,
     bestMs: score.bestMs,
     prevBest: score.prevBest,
-    newBest: score.isNewBest
+    newBest: score.isNewBest,
+    easy: game.easy
   });
-  ad.track('endcard_shown', { won: game.won, reason: game.reason, score: score.total });
+  ad.track('endcard_shown', { won: game.won, reason: game.reason, score: score.total, easy: game.easy });
+  board.setContext('end');
+  board.endOfRun(endcard.globalEl, {
+    ranked: !game.easy, // easy mode never goes on the board
+    score: score.total,
+    ms: score.ms,
+    won: game.won,
+    bonked: game.bonked,
+    parts: { ...score.parts },
+    // Mobile (touch) or PC (keyboard): a PC player using the mouse counts as PC.
+    device: input.usedKeys || !coarsePointer() ? 'keyboard' : 'touch'
+  });
+}
+
+function coarsePointer() {
+  try { return window.matchMedia('(pointer: coarse)').matches; } catch { return 'ontouchstart' in window; }
 }
 
 let toastTimer = null;
@@ -585,6 +632,11 @@ function updateHud(pop) {
 }
 
 function updateTimer() {
+  if (game.easy) {
+    setText(hud.timer, '∞');
+    hud.timer.parentElement.classList.remove('is-urgent', 'is-paused');
+    return;
+  }
   const t = Math.max(0, Math.ceil(game.timeLeft));
   setText(hud.timer, `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`);
   hud.timer.parentElement.classList.toggle('is-urgent', t <= 5 && !player.busy);
@@ -706,8 +758,8 @@ function simulate(dt) {
     if (!game.clockOn && Math.hypot(player.x - PLAYER_START.x, player.y - PLAYER_START.y) > CONFIG.clockStartDistance) game.clockOn = true;
     if (game.clockOn) game.elapsed += dt;
     // The clock pauses while Latte is using playground equipment.
-    if (!player.busy && game.clockOn) game.timeLeft -= dt;
-    if (game.timeLeft <= 0) { game.timeLeft = 0; finish(false); }
+    if (!player.busy && game.clockOn && !game.easy) game.timeLeft -= dt;
+    if (game.timeLeft <= 0 && !game.easy) { game.timeLeft = 0; finish(false); }
   }
   game.revealT = Math.max(0, game.revealT - dt);
   // The storm hammer's charge runs down with the clock.
@@ -1285,11 +1337,11 @@ function boot() {
   // No pinch-zoom, double-tap zoom, long-press menus or rubber-banding.
   for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, (e) => e.preventDefault());
   document.addEventListener('contextmenu', (e) => e.preventDefault());
-  document.addEventListener('touchmove', (e) => { if (!e.target.closest('.ec-scroll')) e.preventDefault(); }, { passive: false });
+  document.addEventListener('touchmove', (e) => { if (!e.target.closest('.ec-scroll, .lb-scroll')) e.preventDefault(); }, { passive: false });
   let lastTouch = 0;
   document.addEventListener('touchend', (e) => {
     const now = Date.now();
-    if (now - lastTouch < 300 && !e.target.closest('button')) e.preventDefault();
+    if (now - lastTouch < 300 && !e.target.closest('button, input')) e.preventDefault();
     lastTouch = now;
   }, { passive: false });
 
@@ -1303,6 +1355,7 @@ function boot() {
   if (location.search.includes('muted')) setMuted(true);
   ad.track('start');
   requestAnimationFrame(frame);
+  board.probe();
 
   if (location.search.includes('debug')) {
     window.__cofee = {
@@ -1314,6 +1367,7 @@ function boot() {
       fx,
       fog,
       score,
+      board,
       audio,
       quality,
       get dpr() { return dpr; },

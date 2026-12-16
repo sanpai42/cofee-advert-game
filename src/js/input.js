@@ -19,6 +19,7 @@ export class Input {
     this.enabled = true;
     this.handlers = { tap: () => {}, bonk: () => {}, first: () => {} };
     this.firstDone = false;
+    this.usedKeys = false; // moved with the keyboard this round (reset by the game)
 
     surface.addEventListener('pointerdown', (e) => this.down(e));
     window.addEventListener('pointermove', (e) => this.move(e), { passive: false });
@@ -39,6 +40,8 @@ export class Input {
     bonkBtn.addEventListener('pointercancel', release);
 
     window.addEventListener('keydown', (e) => {
+      // Typing a name on the endcard isn't steering Latte.
+      if (e.target && e.target.closest && e.target.closest('input, textarea')) return;
       const k = e.key.toLowerCase();
       if ([' ', 'j', 'enter'].includes(k)) {
         e.preventDefault();
@@ -51,6 +54,7 @@ export class Input {
         e.preventDefault();
         this.first();
         this.keys.add(k);
+        this.usedKeys = true;
       }
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase()));

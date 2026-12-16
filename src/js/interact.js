@@ -32,15 +32,36 @@ function freeSpot(x, y, fx, fy) {
   return { x: fx, y: fy };
 }
 
-function launch(p, dx, dy, mult, dur) {
-  const l = Math.hypot(dx, dy) || 1;
-  dx /= l; dy /= l;
-  p.vx = dx * P.speed * mult;
-  p.vy = dy * P.speed * mult;
-  p.boostX = dx;
-  p.boostY = dy;
-  p.boostT = dur;
-  if (Math.abs(dx) > 0.1) p.face = Math.sign(dx);
+// Aim a flight at the nearest student in reach (leading them a little), or
+// (fbx, fby) away when nobody's close. a.phase becomes 'fly'.
+function aimFlight(api, p, a, fbx, fby) {
+  const s = api.nearestBonkable(340, p.x, p.y);
+  let tx, ty;
+  if (s) { tx = s.x + s.vx * 0.6; ty = s.y + s.vy * 0.6; }
+  else { tx = p.x + fbx; ty = p.y + fby; }
+  const { w, h, wall } = CONFIG.world;
+  tx = clamp(tx, wall + P.radius, w - wall - P.radius);
+  ty = clamp(ty, wall + P.radius, h - wall - P.radius);
+  const spot = freeSpot(tx, ty, p.x, p.y + 30);
+  Object.assign(a, { phase: 'fly', t0: a.t, sx: p.x, sy: p.y, z0: p.z, tx: spot.x, ty: spot.y });
+}
+
+// The arc itself, then a landing slam that bonks whoever's under her
+// (an assist for `tool`). Returns true once she's down.
+function flight(api, p, a, tool) {
+  const dur = 0.85;
+  const k = Math.min(1, (a.t - a.t0) / dur);
+  p.x = a.sx + (a.tx - a.sx) * k;
+  p.y = a.sy + (a.ty - a.sy) * k;
+  p.z = a.z0 * (1 - k) + Math.sin(k * Math.PI) * 120;
+  p.sortOverride = null;
+  p.leanOverride = (a.tx > a.sx ? 1 : -1) * Math.sin(k * TAU) * 0.6;
+  if (Math.abs(a.tx - a.sx) > 4) p.face = Math.sign(a.tx - a.sx);
+  if (k < 1) return false;
+  finish(p);
+  p.squash = 0.35;
+  api.slam(p.x, p.y, tool);
+  return true;
 }
 
 function finish(p, cd = 0.8) {
@@ -59,7 +80,8 @@ function finish(p, cd = 0.8) {
 export function createInteractions(api) {
   const items = [];
 
-  // Swings: hop on an empty seat, swing, and get flung forward.
+  // Swings: hop on an empty seat, swing, and get flung at the nearest
+  // student (like the see-saw), landing with a slam that bonks them.
   SWINGS.seats.forEach((sx, i) => {
     items.push({
       id: `swing${i}`, label: 'SWING!', cooldown: 4,
@@ -74,19 +96,18 @@ export function createInteractions(api) {
         api.audio.tap();
       },
       update(p, a) {
+        if (a.phase === 'fly') return flight(api, p, a, 'swing');
         const pos = swingSeatPos(i, api.scene.swingPhase[i], api.scene.swingAmp[i]);
         p.x = pos.x; p.y = pos.y; p.z = 14 + pos.z;
         p.vx = 0; p.vy = Math.cos(api.scene.swingPhase[i]) * 60;
         p.leanOverride = Math.cos(api.scene.swingPhase[i]) * 0.25;
         if (a.t < a.dur) return false;
+        // Let go: off the seat and through the air, forward if nobody's near.
         api.scene.swingOccupied[i] = false;
-        p.y = pos.y + 24;
-        finish(p);
-        launch(p, 0, 1, 1.9, 0.9);
+        aimFlight(api, p, a, 0, 220);
         api.fx.word('YEET!', p.x, p.y - 60, { size: 1 });
-        api.fx.dust(p.x, p.y, 6);
         api.audio.juke();
-        return true;
+        return false;
       }
     });
   });
@@ -118,32 +139,13 @@ export function createInteractions(api) {
           if (k < 1) return false;
           // Flip! Aim for the nearest student in reach, or just outward.
           api.scene.seesawForce = -side * 0.9;
-          const s = api.nearestBonkable(340, p.x, p.y);
-          let tx, ty;
-          if (s) { tx = s.x + s.vx * 0.6; ty = s.y + s.vy * 0.6; }
-          else { tx = p.x + side * 210; ty = p.y + 40; }
-          const { w, h, wall } = CONFIG.world;
-          tx = clamp(tx, wall + P.radius, w - wall - P.radius);
-          ty = clamp(ty, wall + P.radius, h - wall - P.radius);
-          const spot = freeSpot(tx, ty, p.x, p.y + 30);
-          Object.assign(a, { phase: 'fly', t0: a.t, sx: p.x, sy: p.y, tx: spot.x, ty: spot.y });
+          aimFlight(api, p, a, side * 210, 40);
           api.fx.word('BOING!', p.x, p.y - 70, { color: '#ffffff', size: 1 });
           api.audio.boing();
           return false;
         }
-        const dur = 0.85;
-        const k = Math.min(1, (a.t - a.t0) / dur);
-        p.x = a.sx + (a.tx - a.sx) * k;
-        p.y = a.sy + (a.ty - a.sy) * k;
-        p.z = 8 * (1 - k) + Math.sin(k * Math.PI) * 120;
-        p.sortOverride = null;
-        p.leanOverride = (a.tx > a.sx ? 1 : -1) * Math.sin(k * TAU) * 0.6;
-        if (Math.abs(a.tx - a.sx) > 4) p.face = Math.sign(a.tx - a.sx);
-        if (k < 1) return false;
+        if (!flight(api, p, a, 'seesaw')) return false;
         api.scene.seesawForce = undefined;
-        finish(p);
-        p.squash = 0.35;
-        api.slam(p.x, p.y);
         return true;
       }
     });

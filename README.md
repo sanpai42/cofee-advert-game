@@ -25,18 +25,24 @@ npm run smoke    # build, then headless Chrome checks at phone, landscape and de
 npm run equipment  # build, then walk into every piece of playground equipment
 npm run perf     # build, then frame times on a simulated slow phone (see Performance)
 node scripts/playtest.mjs   # a bot plays 3 rounds: bonks, clock at each bonk, score (balance check)
+npm run mock:hs  # a local stand-in for the global high-score API, on :8787
 FOG=1 ROUNDS=8 node scripts/playtest.mjs   # the bot only chases what Latte can see
 ```
 
 Add `?debug` to the URL for `window.__cofee` helpers (`bonkAll()`,
 `timeout()`, `teleport(x, y)`) and tracking events in the console. Add
 `?muted` to start muted, and `?q=hd` to turn off adaptive resolution.
+Add `?hs=<base url>` to point the global high-score board at another
+server, e.g. `?hs=http://localhost:8787/v1/game-highscore` for the mock, or
+`?hs=off` to turn it off.
 
 ## The build
 
 `dist/index.html` is about 207 KB (93 KB gzipped). It has the JS, CSS, SVG
-logos and DM Sans font inlined and makes **no network requests**, as ad
-networks require. One build runs on every network:
+logos and DM Sans font inlined and makes **no network requests** inside an
+ad network, as they require. (The global high-score board is the one
+exception, and it only runs in a plain browser page; see Gameplay.) One build
+runs on every network:
 
 | Container | CTA exit | Lifecycle |
 |---|---|---|
@@ -59,8 +65,9 @@ Google allows up to 5 MB per ZIP; this one is about 93 KB. Run it through
 Google's HTML5 validator before the first upload.
 
 **Tracking events:** `start`, `first_interaction`, `student_bonked {n, combo, bonus, assist, points, score, t}`,
-`complete {seconds, score}`, `timeout {bonked, score}`, `give_up {bonked, t, score}`, `endcard_shown {won, reason, score}`,
-`interact {item}`, `power_up {kind}`, `endcard_tab {tab}`, `cta_click {target, url}`, `retry`, `mute_toggle {muted}`.
+`complete {seconds, score}`, `timeout {bonked, score}`, `give_up {bonked, t, score}`, `endcard_shown {won, reason, score, easy}`, `easy_mode {on}`,
+`interact {item}`, `power_up {kind}`, `endcard_tab {tab}`, `cta_click {target, url}`, `retry`, `mute_toggle {muted}`,
+`leaderboard_open {context}`, `leaderboard_submit {rank, best}`.
 Each event goes to `window.cofeeAdTrack(e)` if it's defined, and to the parent
 frame as `postMessage({ source: 'cofee-playable', event, ... })`.
 
@@ -72,6 +79,12 @@ frame as `postMessage({ source: 'cofee-playable', event, ... })`.
   fills around them as it charges), or bonk sooner with the button, a second
   finger, or Space/J/Enter. Desktop also
   supports WASD and arrow keys.
+- **Easy mode:** a button on the quest card (or the E key) starts a round
+  with no clock: the timer shows ∞ and never runs out, so players can just
+  bonk for fun. Easy runs still score, but they're not ranked. They never
+  change the personal best and are never posted to the global board. The
+  endcard tags the score EASY MODE, and replays stay in easy mode. A link
+  under "Play again" switches between easy mode and the timed game.
 - **Give up:** a button under the minimap ends the round straight to the
   endcard (with a sad trombone), for players who'd rather see the pitch.
 - **Fog of war:** Latte can't see behind the slide tower, dome, playhouse,
@@ -83,7 +96,7 @@ frame as `postMessage({ source: 'cofee-playable', event, ... })`.
   and escape down the slide, and can't be bonked while on it. *Sprinters* are
   fast but tire quickly. *Plodders* are slow but keep going. All of them steer
   smoothly around obstacles, slow down in the sandbox, and get winded when
-  chased hard, which is your window to strike.
+  chased hard. A winded student is slow for 2.5 s, which is your window to strike.
 - **Game feel:** each bonk freezes the action briefly (hit-stop), flashes two
   manga impact frames, and pops a halftone comic word (BONK!, WHAM!, POW!,
   then KA-POW!, then KA-BOOM!, then MEGA BONK! as the combo grows). The squeak
@@ -94,14 +107,14 @@ frame as `postMessage({ source: 'cofee-playable', event, ... })`.
   controls first. It starts at 16 s, and each bonk adds roughly the
   time needed to reach the nearest remaining student (3 to 7 s, capped at 18 s
   on the clock). A bonk landed with equipment (the basketball rebound, a
-  slide landing or a see-saw catapult) pays a flat +5 s, even past the cap. The aim: a win takes a few tries, and a loss is a near
+  slide landing, a see-saw catapult or a swing fling) pays a flat +5 s, even past the cap. The aim: a win takes a few tries, and a loss is a near
   miss rather than a wipeout. Measured with 8 rounds of each playtest bot
-  (2026-12-15). Neither bot uses equipment, the fountain, the dome or the
+  (2026-12-16, after winded time doubled to 2.5 s). Neither bot uses equipment, the fountain, the dome or the
   hammer:
-  - The bot that sees through the fog wins 6 in 8 rounds, with 0.6 to 10 s
+  - The bot that sees through the fog wins 6 in 8 rounds, with 2 to 5.9 s
     to spare.
   - The fog-limited bot, closer to a first-time player, wins 2 in 8, and
-    its losses end at 5 to 9 of 10.
+    its losses end at 3 to 9 of 10.
   - The crunch comes after the first three or four bonks, when the
     remaining students are spread out and hidden. That's where the tools
     (+10 s fountain, +5 s assists, dome and app reveals) make up the
@@ -114,6 +127,24 @@ frame as `postMessage({ source: 'cofee-playable', event, ... })`.
   scoreboard: this run's score and finish time, then the high score and its
   time. Returning players see the high score on the quest card. The record is
   kept in localStorage when the ad network allows it.
+- **Global high scores (temporary):** an online board at
+  `https://highscores.dev.cofee.life/v1/game-highscore`. It's off inside any ad container
+  (MRAID, Meta, Google), so ads stay offline. In a browser it shows only once
+  the API's `/health` answers. If the server stops, the board hides and
+  the game is exactly as before.
+  - After the first round, the endcard asks for a name. The name and a
+    random player id are kept in localStorage, and every later run with a
+    score is posted automatically under that name, with the finish time and
+    device (touch or keyboard).
+  - The board slides in from the left. Open it with the arrow tab on the
+    left edge (on the quest card and the endcard) or a swipe right on the
+    endcard. It shows one row per player (their best run), ten to a page,
+    with your row highlighted. Until a player has opened it once, it peeks
+    out: it slides about 70% of the way out and back three times on the
+    quest card and on each endcard. Taps pass straight through it.
+  - The server stores the IP.
+  - To try it locally, run `npm run mock:hs` and open
+    `?hs=http://localhost:8787/v1/game-highscore`.
 - **Tie-break:** two runs on the same score are split by finish time, kept to
   the millisecond (`42.317s`). Only a win has a finish time. The time is game
   time, so it advances in frame steps (about 17 ms at 60 fps).
@@ -122,7 +153,7 @@ frame as `postMessage({ source: 'cofee-playable', event, ... })`.
   |---|---|---|
   | Bonk | 100 each | |
   | Combo | +60 per link for a bonk within 3.2 s of the last, up to +180 | waiting for students to bunch up costs time |
-  | Assist | +180 the first time per tool (hoop, slide, see-saw), +80 after | the walk and set-up cost time; variety pays more than farming |
+  | Assist | +180 the first time per tool (hoop, slide, see-saw, swing), +80 after | the walk and set-up cost time; variety pays more than farming |
   | Speed | on a win, +20 per second under 90 s, including time on equipment | rushing skips combos and assists |
 
   The aim is that a speedrun, a tool tour and a combo hunt all land in the
@@ -150,7 +181,7 @@ frame as `postMessage({ source: 'cofee-playable', event, ... })`.
   |---|---|
   | Slide | Walk into the tower or chute from any side to climb up and see over everything, then whoosh down with a speed boost. Landing next to a student bonks them. |
   | Roundabout | Hop on, bonk while it spins, push any direction to fling off with a boost. |
-  | Swings | Swing for a moment, then YEET! south at high speed. |
+  | Swings | Swing for a moment, then YEET! Latte flies at the nearest student, like the see-saw, and the landing bonks them. |
   | See-saw | Stomp an end to get catapulted onto the nearest student. Landing bonks them. |
   | Dome | Climb to the top for a lookout: the camera zooms out and edge arrows point at every student. Reusable after 5 s. |
   | Sandbox | Dig up the **storm hammer** (MJÖLNIR!): for 16 s it auto-bonks after 0.1 s in range and reaches 30% further. Every hit calls down forked green lightning with green impact frames and rolling thunder, and the sky darkens into a storm while it lasts. The next one is buried somewhere else 30 s later. |
@@ -221,6 +252,7 @@ src/js/input.js     joystick, taps, keys
 src/js/audio.js     Web Audio synthesis: SFX, music loop, jingle
 src/js/ad.js        MRAID / Meta / Google bridge and tracking
 src/js/endcard.js   the CoFee endcard
+src/js/leaderboard.js  the global high-score board (temporary; hides if its API is down)
 ```
 
 ## Brand sources
