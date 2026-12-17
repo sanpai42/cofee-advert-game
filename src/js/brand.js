@@ -56,12 +56,12 @@ export const LATTE = {
 export const LINKS = {
   site: 'https://cofee.life/',
   demo: 'https://cofee.life/contact-us/',
-  ios: 'https://apps.apple.com/app/cofee/id6448616508',
-  android: 'https://play.google.com/store/apps/details?id=cofee.life.app'
+  ios: 'https://cofee.life/',
+  android: 'https://cofee.life/'
 };
 
 export const COPY = {
-  hook: "Use CoFee so you don't have to chase after your students :)",
+  hook: "Use CoFee so you don't have to run after your students :)",
   sub: 'Remind, collect and track fees, automatically.',
   timeoutHook: 'Chasing fees is exhausting.',
   stats: [
