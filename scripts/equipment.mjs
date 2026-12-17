@@ -38,7 +38,7 @@ async function use(name, x, y, key, hold = 300, shot) {
   console.log(`${entered ? '✓' : '✗'} ${name.padEnd(13)} mode=${entered ?? 'none'} clockDrift=${clock}s pausedUI=${paused} maxZ=${Math.round(maxZ)} bonks+${after.b - before.b} buff=${after.buff} reveal=${after.reveal}`);
 }
 
-await use('slide-south', 192, 470, 'w', 400, { at: 300 });
+await use('slide-south', 192, 434, 'w', 400, { at: 300 });
 await use('slide-east', 262, 190, 'a', 300);
 await use('swing', 750, 275, 'w', 250, { at: 700 });
 await use('seesaw', 804, 640, 'w', 300, { at: 600 });
@@ -48,8 +48,10 @@ await use('dig', dig.x - 40, dig.y, 'd', 350, { at: 400 });
 const dig2 = await page.evaluate(() => window.__cofee.scene.digSpot);
 console.log('  coin moved to', Math.round(dig2.x), Math.round(dig2.y), 'ready again in', (dig2.readyAt - (await page.evaluate(() => window.__cofee.scene.time))).toFixed(1) + 's');
 await use('hoop', 270, 1165, 'w', 250, { at: 200 });
-await use('fountain', 712, 1178, 'w', 350);
-await use('bell', 540, 450, 'w', 400, { at: 300 });
-await use('bench', 549, 668, 'w', 300, { at: 500 });
+await use('fountain', 980, 1130, 'w', 350);
+await use('bell', 584, 450, 'w', 400, { at: 300 });
+await use('bench', 910, 430, 'w', 300, { at: 500 });
+await use('bench2', 695, 1300, 'w', 300);
+await use('merry', 706, 1160, 'w', 500);
 console.log(errs.length ? errs : 'no errors');
 await browser.close();

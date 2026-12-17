@@ -5,7 +5,7 @@ import { INK, hardShadow } from './press.js';
 import { C, LATTE } from './brand.js';
 import { CONFIG } from './config.js';
 import { resolveCircle, clamp } from './collision.js';
-import { SOLIDS, SLIDE, MERRY, slowFactorAt } from './world.js';
+import { SOLIDS, SLIDE, MERRY, slowFactorAt, pathBoostAt } from './world.js';
 import { jagged, ZAP } from './fx.js';
 
 const P = CONFIG.player;
@@ -94,7 +94,7 @@ export class Player {
   update(dt, ix, iy, hooks) {
     this.useCd = Math.max(0, this.useCd - dt);
     this.modeT += dt;
-    const slow = slowFactorAt(this.x, this.y);
+    const slow = slowFactorAt(this.x, this.y) * pathBoostAt(this.x, this.y);
     this.buffT = Math.max(0, this.buffT - dt);
     if (this.onSlide) this.updateSlide(dt, hooks);
     else if (this.riding) this.updateRide(dt, ix, iy, hooks);

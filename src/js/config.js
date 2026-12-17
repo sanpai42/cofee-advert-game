@@ -90,6 +90,7 @@ export const CONFIG = {
 
   sandSlow: 0.58,
   bushSlow: 0.55,
+  pathBoost: 1.1, // Latte on a footpath (students get no boost)
   hitstop: 0.09,
   comboWindow: 3.2
 };

@@ -9,11 +9,11 @@ const { w: W, h: H } = CONFIG.world;
 
 export const SLIDE = {
   tower: { x: 150, y: 150, w: 84, h: 84 },
-  chute: { x: 174, y: 234, w: 36, h: 176 },
+  chute: { x: 174, y: 234, w: 36, h: 140 },
   ladder: { x: 174, y: 116, w: 36, h: 34 },
   entry: { x: 192, y: 102 },
   top: { x: 192, y: 192 },
-  exit: { x: 192, y: 438 }
+  exit: { x: 192, y: 402 }
 };
 
 export const SWINGS = {
@@ -26,10 +26,12 @@ export const SANDBOX = { x: 86, y: 560, w: 300, h: 220 };
 export const DOME = { x: 640, y: 720, r: 88 };
 export const SEESAW = { x: 870, y: 590, len: 160 };
 export const COURT = { x: 70, y: 990, w: 400, h: 330, hoopX: 270, hoopY: 1010 };
-export const MERRY = { x: 860, y: 1060, r: 56 };
-export const FOUNTAIN = { x: 712, y: 1132, r: 20 };
+export const MERRY = { x: 706, y: 1050, r: 56 };
+export const FOUNTAIN = { x: 980, y: 1075, r: 28 };
 // Dream School: Latte starts on its doorstep, fresh out of the office.
 export const PLAYHOUSE = { x: 516, y: 332, w: 92, h: 70 };
+// The door is on the right-hand side of the front wall.
+export const DOOR = { x: PLAYHOUSE.x + PLAYHOUSE.w - 24, y: PLAYHOUSE.y + PLAYHOUSE.h + 6 };
 // Hedge strips are long bushes: soft, slow to push through, and you can't
 // see into them.
 export const HEDGES = [
@@ -39,10 +41,10 @@ export const HEDGES = [
 const inRect = (x, y, r) => x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h;
 
 export const TREES = [
-  { x: 520, y: 110, r: 36 },
-  { x: 1030, y: 430, r: 32 },
-  { x: 70, y: 470, r: 28 },
-  { x: 560, y: 980, r: 38 },
+  { x: 565, y: 100, r: 36 },
+  { x: 1040, y: 525, r: 32 },
+  { x: 62, y: 418, r: 28 },
+  { x: 528, y: 1012, r: 38 },
   { x: 1020, y: 1290, r: 34 },
   { x: 380, y: 420, r: 26 },
   { x: 760, y: 1330, r: 28 },
@@ -50,9 +52,11 @@ export const TREES = [
   { x: 420, y: 1350, r: 24 }
 ];
 
+// Benches sit on their own patch of lawn beside a path, away from the
+// equipment: one under the swings, one below the bottom path.
 export const BENCHES = [
-  { x: 514, y: 604, w: 70, h: 18 },
-  { x: 582, y: 1124, w: 70, h: 18 }
+  { x: 875, y: 366, w: 70, h: 18 },
+  { x: 660, y: 1240, w: 70, h: 18 }
 ];
 
 // Bushes are soft: walk (slowly) right through them. They still block sight,
@@ -63,7 +67,7 @@ export const BUSHES = [
   { x: 160, y: 880, r: 27 },
   { x: 900, y: 880, r: 32 },
   { x: 532, y: 822, r: 25 },
-  { x: 530, y: 1300, r: 27 }
+  { x: 610, y: 1320, r: 27 }
 ];
 
 // Everything solid. `blocksSight` marks what a student can hide behind.
@@ -127,6 +131,20 @@ export function slowFactorAt(x, y) {
   return bushAt(x, y) ? CONFIG.bushSlow : 1;
 }
 
+// Latte walks a little faster on a footpath (half-width PATH_HALF).
+const PATH_HALF = 23;
+export function pathBoostAt(x, y) {
+  for (const p of PATHS) {
+    for (let i = 1; i < p.length; i++) {
+      const [ax, ay] = p[i - 1], [bx, by] = p[i];
+      const dx = bx - ax, dy = by - ay;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
+      if ((x - ax - t * dx) ** 2 + (y - ay - t * dy) ** 2 < PATH_HALF * PATH_HALF) return CONFIG.pathBoost;
+    }
+  }
+  return 1;
+}
+
 // Spots tucked behind the things that block sight, for hide-and-seek.
 export const HIDE_SPOTS = (() => {
   const spots = [];
@@ -169,16 +187,18 @@ export const SPAWNS = [
   { x: MERRY.x - 90, y: MERRY.y + 40, activity: 'wander' }
 ];
 
-export const PLAYER_START = { x: PLAYHOUSE.x + 24, y: PLAYHOUSE.y + PLAYHOUSE.h + 30 };
+export const PLAYER_START = { x: DOOR.x, y: PLAYHOUSE.y + PLAYHOUSE.h + 30 };
 
-// Footpaths, as polylines, drawn under everything else.
+// Footpaths, as polylines, drawn under everything else. Keep them clear:
+// nothing solid, no bush and no tree canopy may sit on one. Walking on a
+// path is a little faster (see pathBoostAt).
 export const PATHS = [
   [[W / 2 - 60, -20], [W / 2 - 60, 300], [470, 500], [470, 880], [640, 900], [820, 940], [820, 1180], [600, 1210], [480, 1420]],
   [[-20, 470], [200, 470], [470, 500], [760, 420], [1120, 420]],
-  [[470, 880], [300, 900], [270, 990]],
+  [[470, 880], [300, 900], [276, 964]],
   [[820, 940], [1120, 940]],
   // Doorstep of Dream School down to the main path
-  [[540, 404], [540, 478]]
+  [[DOOR.x, 404], [DOOR.x, 470]]
 ];
 
 export const BOUNDS = { w: W, h: H };

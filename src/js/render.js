@@ -14,7 +14,7 @@ import { C, LOGO_MARK_SVG } from './brand.js';
 import { INK, PAPER, SHADE, dots, inked, inkLine, hardShadow } from './press.js';
 import { CONFIG } from './config.js';
 import {
-  SLIDE, SWINGS, SANDBOX, DOME, SEESAW, COURT, MERRY, FOUNTAIN, PLAYHOUSE,
+  SLIDE, SWINGS, SANDBOX, DOME, SEESAW, COURT, MERRY, FOUNTAIN, PLAYHOUSE, DOOR,
   HEDGES, TREES, BENCHES, BUSHES, PATHS
 } from './world.js';
 
@@ -123,6 +123,9 @@ export function paintGround(maxPixels = 7e6) {
     }
   }
 
+  // Dream School's shadow goes down first, so the doorstep path reads over it.
+  shadow(ctx, PLAYHOUSE.x + PLAYHOUSE.w / 2 + 8, PLAYHOUSE.y + PLAYHOUSE.h - 2, PLAYHOUSE.w * 0.62, 20);
+
   // Footpaths: paper with an ink edge and a light yellow screen.
   const pathStroke = (width, style) => {
     ctx.strokeStyle = style;
@@ -148,7 +151,7 @@ export function paintGround(maxPixels = 7e6) {
     path(); inked(ctx, null, 2.4);
   };
   const salmon = ['#ffd9b8', '#f2a477'], butter = ['#fbe5a2', '#e9c34f'];
-  mat(() => roundRect(ctx, 118, 70, 150, 390, 26), ...salmon);
+  mat(() => roundRect(ctx, 118, 70, 150, 350, 26), ...salmon);
   mat(() => roundRect(ctx, 610, 150, 400, 150, 26), ...salmon);
   mat(() => roundRect(ctx, SEESAW.x - 110, SEESAW.y - 40, 220, 80, 26), ...salmon);
   mat(() => { ctx.beginPath(); ctx.arc(DOME.x, DOME.y, DOME.r + 34, 0, TAU); }, ...butter);
@@ -175,7 +178,7 @@ export function paintGround(maxPixels = 7e6) {
   // Ground shadows for the tall things, baked in so they cost nothing per frame.
   for (const t of TREES) shadow(ctx, t.x + 8, t.y + 6, t.r * 1.05, t.r * 0.6);
   shadow(ctx, DOME.x + 8, DOME.y + 10, DOME.r + 6, DOME.r * 0.66);
-  shadow(ctx, PLAYHOUSE.x + PLAYHOUSE.w / 2 + 8, PLAYHOUSE.y + PLAYHOUSE.h - 2, PLAYHOUSE.w * 0.62, 20);
+  shadow(ctx, FOUNTAIN.x + 6, FOUNTAIN.y + 4, FOUNTAIN.r + 4, FOUNTAIN.r * 0.62);
 
   return { canvas: cv, scale };
 }
@@ -278,7 +281,7 @@ export function buildProps(state, spriteScale = 2.5) {
     ctx.globalAlpha = 1;
   });
   add(MERRY.y + 10, MERRY.x, MERRY.y - 10, MERRY.r + 60, (ctx) => drawMerry(ctx, state.merryAngle));
-  add(FOUNTAIN.y + 6, FOUNTAIN.x, FOUNTAIN.y - 20, FOUNTAIN.r + 60, (ctx, t) => drawFountain(ctx, t));
+  add(FOUNTAIN.y + 6, FOUNTAIN.x, FOUNTAIN.y - 24, FOUNTAIN.r + 60, (ctx, t) => drawFountain(ctx, t));
   const ph = PLAYHOUSE;
   addStatic(ph.y + ph.h, ph.x + ph.w / 2, ph.y, 160, drawPlayhouse);
   for (const h of HEDGES) addStatic(h.y + h.h, h.x + h.w / 2, h.y + h.h / 2 - 10, Math.max(h.w, h.h) / 2 + 60, (ctx) => drawHedgeShape(ctx, h), (ctx, sp, t) => drawHedge(ctx, h, state, t, sp));
@@ -473,13 +476,68 @@ function drawMerry(ctx, spin) {
 }
 
 function drawFountain(ctx, t) {
-  const f = FOUNTAIN;
-  ctx.beginPath(); ctx.ellipse(f.x, f.y, f.r, f.r * 0.6, 0, 0, TAU); inked(ctx, '#9aa7ad', 2.2);
-  ctx.beginPath(); ctx.ellipse(f.x, f.y - 2, f.r - 5, f.r * 0.42, 0, 0, TAU); inked(ctx, '#7fd0f2', 1.2);
-  ctx.beginPath(); ctx.rect(f.x - 3, f.y - 26, 6, 24); inked(ctx, '#c4cdd1', 1.4);
-  ctx.strokeStyle = '#2b8fc4'; ctx.lineWidth = 2;
-  const wob = Math.sin(t * 6) * 1.5;
-  ctx.beginPath(); ctx.moveTo(f.x, f.y - 26); ctx.quadraticCurveTo(f.x + 10, f.y - 40 + wob, f.x + 14, f.y - 8); ctx.stroke();
+  // A round stone basin with a pedestal and a small top bowl; water spills
+  // from the bowl in two arcs and rings out across the pool.
+  const { x, y, r: R } = FOUNTAIN;
+  const ry = R * 0.55, lip = 9; // basin ellipse depth, wall height
+  const stone = '#c9d2d6', stoneLit = '#e6ecee', water = '#6cc6ee';
+  // Basin wall: the front of the cylinder between rim and ground.
+  ctx.beginPath();
+  ctx.moveTo(x - R, y - lip);
+  ctx.lineTo(x - R, y);
+  ctx.ellipse(x, y, R, ry, 0, Math.PI, 0, true);
+  ctx.lineTo(x + R, y - lip);
+  ctx.ellipse(x, y - lip, R, ry, 0, 0, Math.PI, true);
+  ctx.closePath();
+  inked(ctx, stone, 2.4);
+  ctx.save(); ctx.clip();
+  ctx.fillStyle = dots(ctx, '#8d9aa0', { cell: 5, r: 1.4, angle: 0.5 });
+  ctx.fillRect(x + R * 0.25, y - lip, R, ry + lip + 2);
+  ctx.restore();
+  // Rim, then the pool inside it.
+  ctx.beginPath(); ctx.ellipse(x, y - lip, R, ry, 0, 0, TAU); inked(ctx, stoneLit, 2.2);
+  ctx.beginPath(); ctx.ellipse(x, y - lip + 1, R - 5, ry - 4, 0, 0, TAU); inked(ctx, water, 1.4);
+  ctx.save(); ctx.clip();
+  ctx.fillStyle = dots(ctx, '#a9e2f7', { cell: 5, r: 1.3, angle: 0.3 });
+  ctx.fillRect(x - R, y - lip - ry, R * 0.9, ry * 2);
+  // Ripples where the water lands, spreading and fading.
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2;
+  for (const side of [-1, 1]) {
+    const k = (t * 0.9 + (side > 0 ? 0.5 : 0)) % 1;
+    ctx.globalAlpha = 1 - k;
+    ctx.beginPath(); ctx.ellipse(x + side * R * 0.5, y - lip + 2, 3 + k * 7, (3 + k * 7) * 0.45, 0, 0, TAU); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+  // Pedestal, tapering up to the top bowl.
+  const bowlY = y - lip - 22;
+  ctx.beginPath();
+  ctx.moveTo(x - 6, y - lip + 1); ctx.lineTo(x - 4, bowlY + 3); ctx.lineTo(x + 4, bowlY + 3); ctx.lineTo(x + 6, y - lip + 1);
+  ctx.closePath();
+  inked(ctx, stone, 1.8);
+  // Top bowl and its water.
+  ctx.beginPath();
+  ctx.moveTo(x - 12, bowlY); ctx.quadraticCurveTo(x, bowlY + 12, x + 12, bowlY);
+  ctx.ellipse(x, bowlY, 12, 4.5, 0, 0, Math.PI, true);
+  ctx.closePath();
+  inked(ctx, stone, 1.8);
+  ctx.beginPath(); ctx.ellipse(x, bowlY, 12, 4.5, 0, 0, TAU); inked(ctx, stoneLit, 1.6);
+  ctx.beginPath(); ctx.ellipse(x, bowlY + 0.5, 9, 3, 0, 0, TAU); ctx.fillStyle = water; ctx.fill();
+  // The jet and the two arcs falling into the pool.
+  const wob = Math.sin(t * 6) * 1.2;
+  const topY = bowlY - 12 + wob;
+  const stream = (w, color) => {
+    ctx.strokeStyle = color; ctx.lineWidth = w; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x, bowlY - 1); ctx.lineTo(x, topY); ctx.stroke();
+    for (const side of [-1, 1]) {
+      ctx.beginPath(); ctx.moveTo(x, topY);
+      ctx.quadraticCurveTo(x + side * R * 0.45, topY - 4, x + side * R * 0.5, y - lip + 1);
+      ctx.stroke();
+    }
+  };
+  stream(4.4, INK);
+  stream(2.8, water);
+  stream(1, '#ffffff');
 }
 
 function drawPlayhouse(ctx) {
@@ -491,10 +549,10 @@ function drawPlayhouse(ctx) {
   ctx.fillStyle = dots(ctx, '#d9b97a', { cell: 5, r: 1.3, angle: 0.6 });
   ctx.fillRect(p.x + p.w - 22, p.y + p.h - wallH - p.h * 0.55 + 2, 20, wallH + p.h * 0.55 - 4);
   ctx.beginPath(); ctx.rect(p.x, p.y + p.h - 8, p.w, 8); inked(ctx, '#efdcb5', 2);
-  // Door and window
-  roundRect(ctx, p.x + 14, p.y + p.h - 34, 20, 34, 8); inked(ctx, C.primary8, 2);
-  ctx.beginPath(); ctx.rect(p.x + 52, p.y + p.h - 32, 26, 18); inked(ctx, '#9fd8f5', 2);
-  ctx.beginPath(); ctx.moveTo(p.x + 65, p.y + p.h - 32); ctx.lineTo(p.x + 65, p.y + p.h - 14); ctx.moveTo(p.x + 52, p.y + p.h - 23); ctx.lineTo(p.x + 78, p.y + p.h - 23); ctx.lineWidth = 1.4; ctx.stroke();
+  // Window, and the door on the right (centred on DOOR.x)
+  roundRect(ctx, DOOR.x - 10, p.y + p.h - 34, 20, 34, 8); inked(ctx, C.primary8, 2);
+  ctx.beginPath(); ctx.rect(p.x + 14, p.y + p.h - 32, 26, 18); inked(ctx, '#9fd8f5', 2);
+  ctx.beginPath(); ctx.moveTo(p.x + 27, p.y + p.h - 32); ctx.lineTo(p.x + 27, p.y + p.h - 14); ctx.moveTo(p.x + 14, p.y + p.h - 23); ctx.lineTo(p.x + 40, p.y + p.h - 23); ctx.lineWidth = 1.4; ctx.stroke();
   // Roof
   const roofY = p.y + p.h - wallH - p.h * 0.55;
   ctx.beginPath();

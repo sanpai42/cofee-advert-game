@@ -6,7 +6,7 @@
 import { CONFIG } from './config.js';
 import { clamp, pointBlocked, resolveCircle } from './collision.js';
 import { swingSeatPos } from './render.js';
-import { SWINGS, SEESAW, DOME, SANDBOX, COURT, FOUNTAIN, PLAYHOUSE, BENCHES, SOLIDS } from './world.js';
+import { SWINGS, SEESAW, DOME, SANDBOX, COURT, FOUNTAIN, PLAYHOUSE, DOOR, BENCHES, SOLIDS } from './world.js';
 
 const P = CONFIG.player;
 const TAU = Math.PI * 2;
@@ -266,7 +266,7 @@ export function createInteractions(api) {
   // for 5s. A long cooldown so it can't be farmed.
   items.push({
     id: 'fountain', label: 'HYDRATE!', cooldown: 45,
-    sign: () => ({ x: FOUNTAIN.x, y: FOUNTAIN.y - 50 }),
+    sign: () => ({ x: FOUNTAIN.x, y: FOUNTAIN.y - 66 }),
     anchor: () => FOUNTAIN,
     available: () => true,
     trigger: (p) => dist(p.x, p.y, FOUNTAIN.x, FOUNTAIN.y) < FOUNTAIN.r + P.radius + 4 && heading(p, FOUNTAIN.x, FOUNTAIN.y, 25),
@@ -278,7 +278,7 @@ export function createInteractions(api) {
     },
     update(p, a) {
       p.leanOverride = p.face * 0.3 * Math.min(1, a.t / 0.2);
-      if (Math.random() < 0.4) api.fx.drop(FOUNTAIN.x, FOUNTAIN.y - 24);
+      if (Math.random() < 0.4) api.fx.drop(FOUNTAIN.x, FOUNTAIN.y - 40);
       if (a.t < a.dur) return false;
       finish(p);
       p.buffT = 5;
@@ -290,7 +290,7 @@ export function createInteractions(api) {
   });
 
   // Dream School: ring the bell at the door. PAY UP! freezes nearby students.
-  const doorX = PLAYHOUSE.x + 24, doorY = PLAYHOUSE.y + PLAYHOUSE.h + 6;
+  const doorX = DOOR.x, doorY = DOOR.y;
   items.push({
     id: 'bell', label: 'RING!', cooldown: 14,
     // Above the roof, so it never covers the DREAM SCHOOL board.
