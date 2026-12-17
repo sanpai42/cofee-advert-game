@@ -886,9 +886,10 @@ const playerItem = { y: 0, draw: () => player.draw(ctx, scene.time) };
 
 function render(t) {
   const scale = dpr * camera.zoom;
-  // The ground and street cover the whole view except past the world's edge;
-  // only then is a background fill (one more full-screen pass) needed.
-  if (camera.left < 0 || camera.top < -CONFIG.world.street || camera.left + camera.viewW > WORLD_W || camera.top + camera.viewH > WORLD_H) {
+  // The ground, street and walkway cover the whole view unless it reaches
+  // past them; only then is a background fill (one more full-screen pass) needed.
+  const { street: STREET_H, edge: EDGE } = CONFIG.world;
+  if (camera.left < -EDGE || camera.top < -STREET_H || camera.left + camera.viewW > WORLD_W + EDGE || camera.top + camera.viewH > WORLD_H + EDGE) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = '#3f8a52';
     ctx.fillRect(0, 0, canvas.width, canvas.height);

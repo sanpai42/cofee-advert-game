@@ -1,6 +1,7 @@
 // A following camera: it leads slightly in the direction Latte is moving,
-// eases toward its target, and never shows past the playground's edge,
-// except a strip of street above the top one, under the HUD.
+// eases toward its target, and shows only a little past the playground's
+// edge: a strip of street above the top one, under the HUD, and a sliver of
+// walkway past the others, so the corner buttons hide no play either.
 
 import { CONFIG } from './config.js';
 import { clamp } from './collision.js';
@@ -51,10 +52,12 @@ export class Camera {
     const hw = this.viewW / 2;
     const hh = this.viewH / 2;
     const { street } = CONFIG.world;
-    const above = Math.min(street, this.topInset / this.zoom + CONFIG.camera.streetPeek);
+    const { streetPeek, edgePeek: side } = CONFIG.camera;
+    const above = Math.min(street, this.topInset / this.zoom + streetPeek);
+    const y0 = -above, y1 = h + side;
     return {
-      x: hw * 2 >= w ? w / 2 : clamp(cx, hw, w - hw),
-      y: hh * 2 >= h + above ? (h - above) / 2 : clamp(cy, hh - above, h - hh)
+      x: hw * 2 >= w + side * 2 ? w / 2 : clamp(cx, hw - side, w - hw + side),
+      y: hh * 2 >= y1 - y0 ? (y0 + y1) / 2 : clamp(cy, y0 + hh, y1 - hh)
     };
   }
 

@@ -160,19 +160,9 @@ export function paintGround(maxPixels = 7e6) {
   paintSandbox(ctx, rand);
   paintCourt(ctx);
 
-  // Hedge fence around the playground, inked on its inner edge. The top
-  // side is an iron railing onto the street instead (street.js).
-  ctx.fillStyle = '#2f7a46';
-  ctx.fillRect(0, H - WALL, W, WALL);
-  ctx.fillRect(0, 0, WALL, H);
-  ctx.fillRect(W - WALL, 0, WALL, H);
-  const scallop = (x, y) => { ctx.beginPath(); ctx.arc(x, y, 13, 0, TAU); inked(ctx, '#4fa565', 2); };
-  for (let x = 0; x <= W; x += 22) scallop(x, H - WALL);
-  for (let y = 0; y <= H; y += 22) { scallop(WALL, y); scallop(W - WALL, y); }
-  ctx.fillStyle = '#2f7a46';
-  ctx.fillRect(0, H - WALL + 6, W, WALL);
-  ctx.fillRect(0, 0, WALL - 6, H);
-  ctx.fillRect(W - WALL + 6, 0, WALL, H);
+  // The hedge around the playground (the top side is an iron railing onto
+  // the street instead: street.js).
+  boundaryHedge(ctx);
 
   // Ground shadows for the tall things, baked in so they cost nothing per frame.
   for (const t of TREES) shadow(ctx, t.x + 8, t.y + 6, t.r * 1.05, t.r * 0.6);
@@ -644,6 +634,48 @@ function drawBush(ctx, b, state, t, sprite) {
   }
   stamp(ctx, sprite);
   ctx.restore();
+}
+
+// The boundary hedge: one neatly trimmed U down both sides and along the
+// bottom, a lighter clipped top over darker, dotted sides. It straddles the
+// world's edge, so street.js paints the same hedge on the walkway side too.
+function hedgeU(ctx, o) {
+  const top = 22 + Math.min(o, 3), a = 1 + o, b = WALL - 1 - o, right = W - 1 - o, rb = W - b, bottom = H - 1 - o;
+  const r = Math.max(2, 9 - o), inner = H - WALL + 1 + o;
+  ctx.beginPath();
+  ctx.moveTo(a, top);
+  ctx.lineTo(a, bottom - r); ctx.arcTo(a, bottom, a + r, bottom, r);
+  ctx.lineTo(right - r, bottom); ctx.arcTo(right, bottom, right, bottom - r, r);
+  ctx.lineTo(right, top); ctx.lineTo(rb, top);
+  ctx.lineTo(rb, inner); ctx.lineTo(b, inner);
+  ctx.lineTo(b, top);
+  ctx.closePath();
+}
+
+export function boundaryHedge(ctx) {
+  hedgeU(ctx, 0);
+  ctx.fillStyle = '#3f8a52'; ctx.fill();
+  ctx.save(); ctx.clip();
+  ctx.fillStyle = dots(ctx, '#1e5a40', { cell: 5, r: 1.4, angle: 0.8 });
+  ctx.fillRect(-10, 0, W + 20, H + 10);
+  ctx.restore();
+  hedgeU(ctx, 5);
+  ctx.fillStyle = '#58a868'; ctx.fill();
+  // Tidy leaf marks down the clipped top.
+  ctx.strokeStyle = '#2f7a46'; ctx.lineWidth = 1.4; ctx.lineCap = 'round';
+  const mid = WALL / 2;
+  ctx.beginPath();
+  for (let y = 30, i = 0; y < H - WALL - 10; y += 18, i++) {
+    const dx = i % 2 ? 2.5 : -2.5;
+    for (const x of [mid + dx, W - mid - dx]) { ctx.moveTo(x - 3, y + 1.5); ctx.quadraticCurveTo(x, y - 2, x + 3, y + 1.5); }
+  }
+  for (let x = WALL + 14, i = 0; x < W - WALL - 10; x += 18, i++) {
+    const y = H - mid + (i % 2 ? 2 : -2);
+    ctx.moveTo(x - 3, y + 1.5); ctx.quadraticCurveTo(x, y - 2, x + 3, y + 1.5);
+  }
+  ctx.stroke();
+  hedgeU(ctx, 0);
+  inked(ctx, null, 2.4);
 }
 
 // One leafy clump: an irregular lobed outline (not a circle), shaded on its

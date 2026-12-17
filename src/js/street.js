@@ -1,15 +1,22 @@
-// The street outside the playground's top fence. It is scenery only: the
-// camera may rise past the top edge by the HUD's height, so the bar never
-// hides the top row of the playground, and what shows up there is this.
+// The street outside the playground's top fence, and the walkway around the
+// other three hedges. Scenery only: the camera may rise past the top edge by
+// the HUD's height, and drift a little past the others, so the HUD and the
+// corner buttons never hide play; what shows up there is this.
 //
 // Two baked layers sandwich the traffic: the street itself (sidewalks, road,
-// shopfronts), then the cars, then the railing in front of them.
+// shopfronts), then the cars, then the railing in front of them. The walkway
+// is three thin baked strips: left, right and bottom.
 
 import { C, LOGO_MARK_SVG } from './brand.js';
 import { INK, PAPER, dots, inked, inkLine, hardShadow } from './press.js';
 import { CONFIG } from './config.js';
+import { boundaryHedge } from './render.js';
+import { drawCameos } from './cameos.js';
 
-const { w: W, wall: WALL, street: STREET } = CONFIG.world;
+const { w: W, h: H, wall: WALL, street: STREET, edge: EDGE } = CONFIG.world;
+// The top street runs past the corners, to meet the side walkways.
+const X0 = -EDGE, X1 = W + EDGE;
+const WALK = 34; // walkway width outside the hedges
 const TAU = Math.PI * 2;
 const LOGO_PATHS = [...LOGO_MARK_SVG.matchAll(/ d="([^"]+)"/g)].map((m) => new Path2D(m[1]));
 
@@ -55,14 +62,14 @@ function rng(seed) {
   };
 }
 
-function layer(scale, y0, y1, paint) {
+function layer(scale, x0, x1, y0, y1, paint) {
   const c = document.createElement('canvas');
-  c.width = Math.round(W * scale);
+  c.width = Math.round((x1 - x0) * scale);
   c.height = Math.round((y1 - y0) * scale);
   const g = c.getContext('2d');
-  g.setTransform(scale, 0, 0, scale, 0, -y0 * scale);
+  g.setTransform(scale, 0, 0, scale, -x0 * scale, -y0 * scale);
   paint(g);
-  return { canvas: c, scale, y0, y1 };
+  return { canvas: c, scale, x0, x1, y0, y1 };
 }
 
 // ---------------------------------------------------------------- street
@@ -72,18 +79,18 @@ function paintRoad(ctx) {
   // Far side first: shopfronts, then their sidewalk.
   paintShops(ctx);
   ctx.fillStyle = '#e4d8bb';
-  ctx.fillRect(0, SHOPS, W, FAR_KERB - SHOPS);
+  ctx.fillRect(X0, SHOPS, X1 - X0, FAR_KERB - SHOPS);
   ctx.strokeStyle = 'rgba(27,27,27,0.35)';
   ctx.lineWidth = 1.2;
-  for (let x = 18; x < W; x += 40) {
+  for (let x = X0 + 18; x < X1; x += 40) {
     ctx.beginPath(); ctx.moveTo(x, SHOPS); ctx.lineTo(x, FAR_KERB); ctx.stroke();
   }
 
   // Asphalt, with a darker dot screen and a few patches.
   ctx.fillStyle = '#5d6271';
-  ctx.fillRect(0, FAR_KERB, W, NEAR_WALK - FAR_KERB);
+  ctx.fillRect(X0, FAR_KERB, X1 - X0, NEAR_WALK - FAR_KERB);
   ctx.fillStyle = dots(ctx, '#474b58', { cell: 6, r: 1.5, angle: 0.3 });
-  ctx.fillRect(0, FAR_KERB, W, NEAR_WALK - FAR_KERB);
+  ctx.fillRect(X0, FAR_KERB, X1 - X0, NEAR_WALK - FAR_KERB);
   for (let i = 0; i < 6; i++) {
     const x = 40 + rand() * (W - 80), y = FAR_KERB + 10 + rand() * 56;
     ctx.beginPath(); ctx.ellipse(x, y, 16 + rand() * 18, 5 + rand() * 3, 0, 0, TAU);
@@ -91,12 +98,12 @@ function paintRoad(ctx) {
   }
   // Centre line, and the kerbs with their inked faces.
   ctx.fillStyle = C.yellow6;
-  for (let x = 6; x < W; x += 46) ctx.fillRect(x, MID - 2, 26, 4);
+  for (let x = X0 + 6; x < X1; x += 46) ctx.fillRect(x, MID - 2, 26, 4);
   for (const y of [FAR_KERB, NEAR_WALK]) {
     ctx.fillStyle = '#cfc3a5';
-    ctx.fillRect(0, y - 3, W, 6);
+    ctx.fillRect(X0, y - 3, X1 - X0, 6);
     ctx.strokeStyle = INK; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(0, y + 3); ctx.lineTo(W, y + 3); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(X0, y + 3); ctx.lineTo(X1, y + 3); ctx.stroke();
   }
   // A zebra crossing in front of the school gate.
   ctx.fillStyle = '#f4f1e8';
@@ -104,12 +111,12 @@ function paintRoad(ctx) {
 
   // Near sidewalk: paving slabs up to the railing.
   ctx.fillStyle = '#e9dfc4';
-  ctx.fillRect(0, NEAR_WALK + 3, W, -NEAR_WALK - 3);
+  ctx.fillRect(X0, NEAR_WALK + 3, X1 - X0, -NEAR_WALK - 3);
   ctx.fillStyle = dots(ctx, 'rgba(27,27,27,0.12)', { cell: 5, r: 1.1, angle: 0.9 });
-  ctx.fillRect(0, NEAR_WALK + 3, W, -NEAR_WALK - 3);
+  ctx.fillRect(X0, NEAR_WALK + 3, X1 - X0, -NEAR_WALK - 3);
   ctx.strokeStyle = 'rgba(27,27,27,0.35)';
   ctx.lineWidth = 1.2;
-  for (let x = 0; x < W; x += 44) {
+  for (let x = X0; x < X1; x += 44) {
     ctx.beginPath(); ctx.moveTo(x, NEAR_WALK + 3); ctx.lineTo(x, 0); ctx.stroke();
   }
 
@@ -130,8 +137,8 @@ const FRONTS = [
 
 function paintShops(ctx) {
   const top = -STREET - 10;
-  let x = -20;
-  for (let i = 0; x < W; i++) {
+  let x = X0 - 20;
+  for (let i = 0; x < X1; i++) {
     const f = FRONTS[i % FRONTS.length];
     const base = SHOPS;
     // The wall, brick-screened, inked.
@@ -188,7 +195,7 @@ function paintShops(ctx) {
   }
   // A crisp ink line where the buildings meet the sidewalk.
   ctx.strokeStyle = INK; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(0, SHOPS); ctx.lineTo(W, SHOPS); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(X0, SHOPS); ctx.lineTo(X1, SHOPS); ctx.stroke();
 }
 
 function lamp(ctx, x, y) {
@@ -213,21 +220,79 @@ function streetTree(ctx, x, y) {
   ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke();
 }
 
+// ---------------------------------------------------------------- walkway
+
+// The paved walkway that wraps the left, right and bottom hedges, its kerb,
+// and a grass verge beyond. Painted in world coordinates; each strip layer
+// keeps only its own part.
+function paintWalk(ctx) {
+  const rand = rng(23);
+  // Paving everywhere first; the grass verge is laid over it, so the side
+  // walkways run straight into the top sidewalk round a rounded corner.
+  ctx.fillStyle = '#e9dfc4';
+  ctx.fillRect(X0, 0, X1 - X0, H + EDGE);
+  ctx.fillStyle = dots(ctx, 'rgba(27,27,27,0.12)', { cell: 5, r: 1.1, angle: 0.9 });
+  ctx.fillRect(X0, 0, X1 - X0, H + EDGE);
+  ctx.strokeStyle = 'rgba(27,27,27,0.35)'; ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  for (let y = 44; y < H; y += 44) { ctx.moveTo(-WALK, y); ctx.lineTo(0, y); ctx.moveTo(W, y); ctx.lineTo(W + WALK, y); }
+  for (let x = 44; x < W; x += 44) { ctx.moveTo(x, H); ctx.lineTo(x, H + WALK); }
+  ctx.stroke();
+
+  // The verge's edge, `o` units into the verge: rounded where it turns down
+  // from the top sidewalk, and round the walkway's bottom corners.
+  const C = 8, RT = 14, R = 18;
+  const verge = (o, closed) => {
+    const l = -WALK - o, r = W + WALK + o, b = H + WALK + o, top = C + o, rt = Math.max(2, RT - o);
+    ctx.beginPath();
+    ctx.moveTo(X0 - 10, top);
+    ctx.lineTo(l - rt, top); ctx.arcTo(l, top, l, top + rt, rt);
+    ctx.lineTo(l, b - R); ctx.arcTo(l, b, l + R, b, R + o);
+    ctx.lineTo(r - R, b); ctx.arcTo(r, b, r, b - R, R + o);
+    ctx.lineTo(r, top + rt); ctx.arcTo(r, top, r + rt, top, rt);
+    ctx.lineTo(X1 + 10, top);
+    if (closed) { ctx.lineTo(X1 + 10, H + EDGE + 10); ctx.lineTo(X0 - 10, H + EDGE + 10); ctx.closePath(); }
+  };
+  verge(0, true);
+  ctx.fillStyle = '#cfc3a5'; ctx.fill();
+  verge(4, true);
+  ctx.fillStyle = '#a9d98f'; ctx.fill();
+  ctx.fillStyle = dots(ctx, '#86c672', { cell: 7, r: 1.7, angle: 0.5 });
+  ctx.fill();
+  ctx.strokeStyle = '#2f7a46'; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+  for (let i = 0; i < 70; i++) {
+    const side = i % 3;
+    const along = rand(), off = WALK + 12 + rand() * (EDGE - WALK - 14);
+    const x = side === 0 ? -off : side === 1 ? W + off : along * W;
+    const y = side === 2 ? H + off : 40 + along * (H - 40);
+    ctx.beginPath();
+    ctx.moveTo(x - 3, y); ctx.lineTo(x - 5, y - 6);
+    ctx.moveTo(x, y); ctx.lineTo(x, y - 8);
+    ctx.moveTo(x + 3, y); ctx.lineTo(x + 5, y - 6);
+    ctx.stroke();
+  }
+  verge(4, false);
+  ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke();
+  // Then the hedge's outer half.
+  boundaryHedge(ctx);
+}
+
 // ---------------------------------------------------------------- railing
 
 function paintRailing(ctx) {
   // A stone plinth along the top edge, then an iron railing on it.
   const base = 16;
-  ctx.beginPath(); ctx.rect(-4, 8, W + 8, 14);
+  // Its ends tuck in behind the hedge ends at the corners.
+  ctx.beginPath(); ctx.rect(WALL - 6, 8, W - (WALL - 6) * 2, 14);
   inked(ctx, '#d9cfb4', 2);
   ctx.fillStyle = dots(ctx, 'rgba(27,27,27,0.16)', { cell: 5, r: 1.2, angle: 0.9 });
   ctx.fill();
   ctx.strokeStyle = 'rgba(27,27,27,0.4)'; ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.moveTo(0, 13); ctx.lineTo(W, 13); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(WALL - 6, 13); ctx.lineTo(W - WALL + 6, 13); ctx.stroke();
 
   // The school gate (between the taller pillars) arches up in the middle.
   const arch = (x) => (x > GATE[0] && x < GATE[1] ? Math.sin(Math.PI * (x - GATE[0]) / (GATE[1] - GATE[0])) * 12 : 0);
-  for (let x = 4; x < W; x += 9) {
+  for (let x = WALL + 2; x < W - WALL; x += 9) {
     const top = -16 - arch(x);
     ctx.beginPath(); ctx.moveTo(x, base - 6); ctx.lineTo(x, top);
     inkLine(ctx, '#2f7a46', 2, 1);
@@ -235,7 +300,7 @@ function paintRailing(ctx) {
     inked(ctx, C.yellow6, 1.2);
   }
   for (const y of [-10, 4]) {
-    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y);
+    ctx.beginPath(); ctx.moveTo(WALL, y); ctx.lineTo(W - WALL, y);
     inkLine(ctx, '#2f7a46', 3, 1.1);
   }
   ctx.beginPath();
@@ -247,20 +312,50 @@ function paintRailing(ctx) {
   ctx.beginPath(); ctx.moveTo(gx, -12); ctx.lineTo(gx, base - 6);
   ctx.strokeStyle = INK; ctx.lineWidth = 1.4; ctx.stroke();
   // Brick pillars, with the school gate's pair a little taller.
-  for (const x of [8, 275, GATE[0], GATE[1], 825, W - 8]) {
-    const gate = GATE.includes(x);
-    pillar(ctx, x, 20, gate ? 40 : 34);
+  // Pillars at the corners (on the hedge's end), along, and at the gate.
+  for (const x of [WALL / 2, 275, GATE[0], GATE[1], 825, W - WALL / 2]) {
+    pillar(ctx, x, 20, GATE.includes(x) ? 40 : 34);
   }
+  // The hedge stands in front of its corner pillar (it's further down the
+  // screen), so its rounded end hides the pillar's foot.
+  hedgeEnd(ctx, 0);
+  hedgeEnd(ctx, W - WALL);
 }
 
-function pillar(ctx, x, y, h) {
-  ctx.beginPath(); ctx.rect(x - 9, y - h, 18, h);
+// The top end of a side hedge, drawn over the corner pillar. It carries on
+// down into the ground image's hedge, so its foot is left open (not inked).
+function hedgeEnd(ctx, x0) {
+  const a = x0 + 1, b = x0 + WALL - 1, top = 8, foot = WALL + 2, r = 9;
+  const shape = (o) => {
+    ctx.beginPath();
+    ctx.moveTo(a + o, foot);
+    ctx.lineTo(a + o, top + o + r); ctx.arcTo(a + o, top + o, a + o + r, top + o, r - o * 0.6);
+    ctx.lineTo(b - o - r, top + o); ctx.arcTo(b - o, top + o, b - o, top + o + r, r - o * 0.6);
+    ctx.lineTo(b - o, foot);
+  };
+  shape(0);
+  ctx.fillStyle = '#3f8a52'; ctx.fill();
+  ctx.save(); ctx.clip();
+  ctx.fillStyle = dots(ctx, '#1e5a40', { cell: 5, r: 1.4, angle: 0.8 });
+  ctx.fillRect(a, top, WALL, foot - top);
+  ctx.restore();
+  shape(5);
+  ctx.fillStyle = '#58a868'; ctx.fill();
+  ctx.strokeStyle = '#2f7a46'; ctx.lineWidth = 1.4; ctx.lineCap = 'round';
+  const x = x0 + WALL / 2;
+  ctx.beginPath(); ctx.moveTo(x - 3, 21.5); ctx.quadraticCurveTo(x, 18, x + 3, 21.5); ctx.stroke();
+  shape(0);
+  inked(ctx, null, 2.4);
+}
+
+function pillar(ctx, x, y, h, half = 9) {
+  ctx.beginPath(); ctx.rect(x - half, y - h, half * 2, h);
   inked(ctx, '#c8553d', 2);
   ctx.strokeStyle = 'rgba(27,27,27,0.35)'; ctx.lineWidth = 1;
   for (let by = y - h + 7; by < y; by += 7) {
-    ctx.beginPath(); ctx.moveTo(x - 9, by); ctx.lineTo(x + 9, by); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x - half, by); ctx.lineTo(x + half, by); ctx.stroke();
   }
-  ctx.beginPath(); ctx.rect(x - 11, y - h - 6, 22, 7);
+  ctx.beginPath(); ctx.rect(x - half - 2, y - h - 6, half * 2 + 4, 7);
   inked(ctx, '#e9dfc4', 2);
 }
 
@@ -334,8 +429,13 @@ function vehicle(kind, color, scale, dir) {
 
 export function paintStreet(scale) {
   const k = Math.min(scale, 2);
-  const road = layer(k, -STREET, 0, paintRoad);
-  const rail = layer(k, FENCE_TOP, WALL, paintRailing);
+  const road = layer(k, X0, X1, -STREET, 0, paintRoad);
+  const rail = layer(k, 0, W, FENCE_TOP, WALL, paintRailing);
+  const walks = [
+    // Each strip reaches 2 units into the hedge, so no seam shows where it
+    // meets the ground image.
+    [X0, 2, 0, H + EDGE], [W - 2, X1, 0, H + EDGE], [0, W, H - 2, H + EDGE]
+  ].map(([x0, x1, y0, y1]) => layer(k, x0, x1, y0, y1, paintWalk));
   const sprites = new Map();
   for (const lane of LANES) {
     for (const car of lane.cars) {
@@ -344,22 +444,25 @@ export function paintStreet(scale) {
       car.sprite = sprites.get(key);
     }
   }
-  return { road, rail };
+  return { road, rail, walks };
 }
 
 function slice(ctx, lay, cam) {
   const y0 = Math.max(lay.y0, cam.top), y1 = Math.min(lay.y1, cam.top + cam.viewH);
-  const x0 = Math.max(0, cam.left), x1 = Math.min(W, cam.left + cam.viewW);
+  const x0 = Math.max(lay.x0, cam.left), x1 = Math.min(lay.x1, cam.left + cam.viewW);
   if (y1 <= y0 || x1 <= x0) return;
   const s = lay.scale;
-  ctx.drawImage(lay.canvas, x0 * s, (y0 - lay.y0) * s, (x1 - x0) * s, (y1 - y0) * s, x0, y0, x1 - x0, y1 - y0);
+  ctx.drawImage(lay.canvas, (x0 - lay.x0) * s, (y0 - lay.y0) * s, (x1 - x0) * s, (y1 - y0) * s, x0, y0, x1 - x0, y1 - y0);
 }
 
-// Draw the street, its traffic and the railing: call after the ground,
-// before anything that stands on the playground.
+// Draw the walkway, the street, its traffic and the railing: call after the
+// ground, before anything that stands on the playground.
 export function drawStreet(ctx, street, cam, t) {
+  for (const w of street.walks) slice(ctx, w, cam);
+  drawCameos(ctx, cam, 'walk', t);
   if (cam.top >= WALL) return;
   slice(ctx, street.road, cam);
+  drawCameos(ctx, cam, 'far', t);
   for (const lane of LANES) {
     for (const car of lane.cars) {
       const sp = car.sprite;
@@ -370,5 +473,6 @@ export function drawStreet(ctx, street, cam, t) {
       ctx.drawImage(sp.canvas, x - sp.ox, lane.y - sp.oy + bob, sp.w, sp.h);
     }
   }
+  drawCameos(ctx, cam, 'near', t);
   slice(ctx, street.rail, cam);
 }
