@@ -219,34 +219,50 @@ export const CAMEOS = [
     for (let i = -2; i <= 2; i++) dot(g, i * 8, -10, i + 2 === on ? 2.2 : 1.5, i + 2 === on ? C.yellow4 : '#b388ff');
     g.save(); g.translate(4, -22); g.rotate(0.3 + Math.sin(t * 3) * 0.08); box(g, -3, -4, 6, 8, C.yellow4, 1); g.restore();
   } },
-  // A plumber, popping up out of a green pipe for a coin.
-  { band: 'walk', x: W + 16, y: 318, r: 40, draw(g, t) {
-    hardShadow(g, 3, 1, 12, 3);
-    const c = cyc(t, 4.5);
-    const up = c < 0.35 ? c / 0.35 : c < 1.8 ? 1 : c < 2.15 ? 1 - (c - 1.8) / 0.35 : 0;
+  // A plumber, popping up out of a manhole for a coin: the cover slides
+  // aside, up he comes, and back down he goes.
+  { band: 'walk', x: W + 17, y: 318, r: 40, draw(g, t) {
+    const c = cyc(t, 5);
+    // Cover: slides off (0-0.3), stays off, slides back (2.4-2.7).
+    const off = c < 0.3 ? c / 0.3 : c < 2.4 ? 1 : c < 2.7 ? 1 - (c - 2.4) / 0.3 : 0;
+    const up = c < 0.3 ? 0 : c < 0.65 ? (c - 0.3) / 0.35 : c < 2 ? 1 : c < 2.35 ? 1 - (c - 2) / 0.35 : 0;
+    // The hole and its rim.
+    g.beginPath(); g.ellipse(0, 0, 11, 5.5, 0, 0, TAU); inked(g, '#8a8f99', 1.8);
+    g.beginPath(); g.ellipse(0, 0.6, 8.6, 4, 0, 0, TAU); g.fillStyle = '#1f2430'; g.fill();
     if (up > 0) {
-      g.save(); g.beginPath(); g.rect(-14, -90, 28, 69); g.clip();
-      g.translate(0, (1 - up) * 30);
-      rr(g, -7, -30, 14, 12, 4); inked(g, '#e53935', 1.6);
-      box(g, -6, -24, 12, 6, '#3b5fc0', 1.3);
-      line(g, -4, -30, -4, -24, '#3b5fc0', 2); line(g, 4, -30, 4, -24, '#3b5fc0', 2);
-      dot(g, -4, -25.5, 0.9, C.yellow6); dot(g, 4, -25.5, 0.9, C.yellow6);
-      circle(g, 0, -36, 7, SKIN[0]);
-      eyes(g, -35.5, 0.6);
-      dot(g, 0.6, -33.6, 1.8, '#e8a07c');
-      g.beginPath(); g.ellipse(0.6, -31.8, 4.4, 1.5, 0, 0, TAU); g.fillStyle = '#3a2414'; g.fill();
-      g.beginPath(); g.arc(0, -38.4, 7.4, Math.PI, 0); g.lineTo(10, -38.4); g.lineTo(10, -37); g.lineTo(-7.4, -37); g.closePath(); inked(g, '#e53935', 1.4);
-      dot(g, 0, -41.5, 2, '#ffffff');
+      // Clip to everything above the hole's middle, plus the hole itself.
+      g.save();
+      g.beginPath(); g.rect(-16, -80, 32, 80); g.ellipse(0, 0.6, 8.6, 4, 0, 0, Math.PI); g.clip();
+      g.translate(0, (1 - up) * 34);
+      rr(g, -7, -15, 14, 15, 4); inked(g, '#e53935', 1.6);
+      box(g, -6, -9, 12, 9, '#3b5fc0', 1.3);
+      line(g, -4, -15, -4, -9, '#3b5fc0', 2); line(g, 4, -15, 4, -9, '#3b5fc0', 2);
+      dot(g, -4, -10.5, 0.9, C.yellow6); dot(g, 4, -10.5, 0.9, C.yellow6);
+      // Elbows on the rim once he's up.
+      if (up > 0.9) { dot(g, -9, -2, 2.6, '#ffffff'); dot(g, 9, -2, 2.6, '#ffffff'); g.strokeStyle = INK; g.lineWidth = 1.2; for (const sx of [-9, 9]) { g.beginPath(); g.arc(sx, -2, 2.6, 0, TAU); g.stroke(); } }
+      circle(g, 0, -21, 7, SKIN[0]);
+      eyes(g, -20.5, 0.6);
+      dot(g, 0.6, -18.6, 1.8, '#e8a07c');
+      g.beginPath(); g.ellipse(0.6, -16.8, 4.4, 1.5, 0, 0, TAU); g.fillStyle = '#3a2414'; g.fill();
+      g.beginPath(); g.arc(0, -23.4, 7.4, Math.PI, 0); g.lineTo(10, -23.4); g.lineTo(10, -22); g.lineTo(-7.4, -22); g.closePath(); inked(g, '#e53935', 1.4);
+      dot(g, 0, -26.5, 2, '#ffffff');
       g.restore();
-      if (c > 0.35 && c < 1.8) {
-        const k = (c - 0.35) / 1.45;
-        const cy = -52 - Math.sin(k * Math.PI) * 12;
+      // The rim's front edge, over him.
+      g.beginPath(); g.ellipse(0, 0, 11, 5.5, 0, 0.1, Math.PI - 0.1); g.strokeStyle = INK; g.lineWidth = 1.8; g.stroke();
+      if (c > 0.65 && c < 2) {
+        const k = (c - 0.65) / 1.35;
+        const cy = -38 - Math.sin(k * Math.PI) * 12;
         g.beginPath(); g.ellipse(0, cy, 3.2 * Math.abs(Math.cos(t * 9)) + 0.6, 3.6, 0, 0, TAU); inked(g, C.yellow6, 1.2);
       }
     }
-    box(g, -9, -17, 18, 17, '#3fae4a', 1.8);
-    box(g, -11, -22, 22, 6, '#3fae4a', 1.8);
-    g.fillStyle = 'rgba(255,255,255,0.5)'; g.fillRect(-7, -15, 2, 13); g.fillRect(-9, -21, 2, 4);
+    // The cast-iron cover, slid aside (and lifted a touch while it moves).
+    const cx = off * 13, lift = off > 0 && off < 1 ? 2 : 0;
+    g.beginPath(); g.ellipse(cx, -lift, 10, 5, 0, 0, TAU); inked(g, '#6f7480', 1.6);
+    g.strokeStyle = 'rgba(27,27,27,0.45)'; g.lineWidth = 0.8;
+    g.beginPath();
+    for (const k of [-4, 0, 4]) { g.moveTo(cx + k, -lift - 4.2 + Math.abs(k) * 0.15); g.lineTo(cx + k, -lift + 4.2 - Math.abs(k) * 0.15); }
+    for (const k of [-2, 2]) { g.moveTo(cx - 8.6, -lift + k); g.lineTo(cx + 8.6, -lift + k); }
+    g.stroke();
   } },
   // A kid in a dinosaur suit, roaring at the traffic.
   { band: 'walk', x: W + 15, y: 1010, r: 30, draw(g, t) {

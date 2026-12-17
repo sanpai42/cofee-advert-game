@@ -8,7 +8,7 @@
 // is three thin baked strips: left, right and bottom.
 
 import { C, LOGO_MARK_SVG } from './brand.js';
-import { INK, PAPER, dots, inked, inkLine, hardShadow } from './press.js';
+import { INK, PAPER, dots, inked, inkLine, hardShadow, brickPillar } from './press.js';
 import { CONFIG } from './config.js';
 import { boundaryHedge } from './render.js';
 import { drawCameos } from './cameos.js';
@@ -27,7 +27,7 @@ const MID = (NEAR_WALK + FAR_KERB) / 2;
 const SHOPS = -126;       // far sidewalk: SHOPS..FAR_KERB, shopfronts above
 const FENCE_TOP = -40;    // the railing layer covers FENCE_TOP..WALL
 // The school gate's pillars frame the top of the hopscotch path.
-const GATE = [450, 514];
+const GATE = [458, 522];
 
 // Each lane loops the cars past at one speed, so they never bump.
 const LOOP = W + 320;
@@ -314,7 +314,7 @@ function paintRailing(ctx) {
   // Brick pillars, with the school gate's pair a little taller.
   // Pillars at the corners (on the hedge's end), along, and at the gate.
   for (const x of [WALL / 2, 275, GATE[0], GATE[1], 825, W - WALL / 2]) {
-    pillar(ctx, x, 20, GATE.includes(x) ? 40 : 34);
+    brickPillar(ctx, x, 20, GATE.includes(x) ? 40 : 34);
   }
   // The hedge stands in front of its corner pillar (it's further down the
   // screen), so its rounded end hides the pillar's foot.
@@ -348,16 +348,6 @@ function hedgeEnd(ctx, x0) {
   inked(ctx, null, 2.4);
 }
 
-function pillar(ctx, x, y, h, half = 9) {
-  ctx.beginPath(); ctx.rect(x - half, y - h, half * 2, h);
-  inked(ctx, '#c8553d', 2);
-  ctx.strokeStyle = 'rgba(27,27,27,0.35)'; ctx.lineWidth = 1;
-  for (let by = y - h + 7; by < y; by += 7) {
-    ctx.beginPath(); ctx.moveTo(x - half, by); ctx.lineTo(x + half, by); ctx.stroke();
-  }
-  ctx.beginPath(); ctx.rect(x - half - 2, y - h - 6, half * 2 + 4, 7);
-  inked(ctx, '#e9dfc4', 2);
-}
 
 // ---------------------------------------------------------------- cars
 

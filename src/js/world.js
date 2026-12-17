@@ -193,12 +193,22 @@ export const PLAYER_START = { x: DOOR.x, y: PLAYHOUSE.y + PLAYHOUSE.h + 30 };
 // nothing solid, no bush and no tree canopy may sit on one. Walking on a
 // path is a little faster (see pathBoostAt).
 export const PATHS = [
-  [[W / 2 - 60, -20], [W / 2 - 60, 300], [470, 500], [470, 880], [640, 900], [820, 940], [820, 1180], [600, 1210], [480, 1420]],
+  [[W / 2 - 60, -20], [W / 2 - 60, 300], [470, 500], [470, 880], [640, 900], [820, 940], [820, 1180], [600, 1210], [500, 1290], [500, 1420]],
   [[-20, 470], [200, 470], [470, 500], [760, 420], [1120, 420]],
-  [[470, 880], [300, 900], [276, 964]],
+  // To the court: it runs on under the court's edge, so the court caps it.
+  [[470, 880], [420, 925], [420, 1000]],
   [[820, 940], [1120, 940]],
   // Doorstep of Dream School down to the main path
   [[DOOR.x, 404], [DOOR.x, 470]]
+];
+
+// Where a footpath meets the boundary hedge there's a gate (closed: the
+// playground's edge doesn't move). `at` is the path's centre along that side.
+export const EDGE_GATES = [
+  { side: 'left', at: 470 },
+  { side: 'right', at: 420 },
+  { side: 'right', at: 940 },
+  { side: 'bottom', at: 500 }
 ];
 
 export const BOUNDS = { w: W, h: H };

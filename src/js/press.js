@@ -80,3 +80,15 @@ export function hardShadow(ctx, x, y, rx, ry) {
   }
   ctx.drawImage(sp.c, x + rx * 0.18 - sp.w / 2, y + ry * 0.25 - sp.h / 2, sp.w, sp.h);
 }
+
+// A brick gate pillar with a stone cap, standing on (x, y), h tall.
+export function brickPillar(ctx, x, y, h, half = 9) {
+  ctx.beginPath(); ctx.rect(x - half, y - h, half * 2, h);
+  inked(ctx, '#c8553d', 2);
+  ctx.strokeStyle = 'rgba(27,27,27,0.35)'; ctx.lineWidth = 1;
+  for (let by = y - h + 7; by < y; by += 7) {
+    ctx.beginPath(); ctx.moveTo(x - half, by); ctx.lineTo(x + half, by); ctx.stroke();
+  }
+  ctx.beginPath(); ctx.rect(x - half - 2, y - h - 6, half * 2 + 4, 7);
+  inked(ctx, '#e9dfc4', 2);
+}

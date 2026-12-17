@@ -11,11 +11,11 @@
 // the screen from the footprint their collision shape covers.
 
 import { C, LOGO_MARK_SVG } from './brand.js';
-import { INK, PAPER, SHADE, dots, inked, inkLine, hardShadow } from './press.js';
+import { INK, PAPER, SHADE, dots, inked, inkLine, hardShadow, brickPillar } from './press.js';
 import { CONFIG } from './config.js';
 import {
   SLIDE, SWINGS, SANDBOX, DOME, SEESAW, COURT, MERRY, FOUNTAIN, PLAYHOUSE, DOOR,
-  HEDGES, TREES, BENCHES, BUSHES, PATHS
+  HEDGES, TREES, BENCHES, BUSHES, PATHS, EDGE_GATES
 } from './world.js';
 
 const { w: W, h: H, wall: WALL } = CONFIG.world;
@@ -636,46 +636,121 @@ function drawBush(ctx, b, state, t, sprite) {
   ctx.restore();
 }
 
-// The boundary hedge: one neatly trimmed U down both sides and along the
-// bottom, a lighter clipped top over darker, dotted sides. It straddles the
+// The boundary hedge: one neatly trimmed strip down the left, along the
+// bottom and up the right, a lighter clipped top over darker dotted sides.
+// It's drawn by stroking its centre line, so where a footpath reaches the
+// edge it stops either side of a gate with a rounded end. It straddles the
 // world's edge, so street.js paints the same hedge on the walkway side too.
-function hedgeU(ctx, o) {
-  const top = 22 + Math.min(o, 3), a = 1 + o, b = WALL - 1 - o, right = W - 1 - o, rb = W - b, bottom = H - 1 - o;
-  const r = Math.max(2, 9 - o), inner = H - WALL + 1 + o;
+const MID = WALL / 2, HEDGE_TOP = 20, GATE_GAP = 41;
+const U = [[MID, HEDGE_TOP], [MID, H - MID], [W - MID, H - MID], [W - MID, HEDGE_TOP]];
+const U_SIDE = H - MID - HEDGE_TOP, U_BASE = W - WALL, U_TOTAL = U_SIDE * 2 + U_BASE;
+const U_AT = [0, U_SIDE, U_SIDE + U_BASE, U_TOTAL];
+
+// The point at distance s along the hedge, and a gate's distance.
+function uAt(s) {
+  for (let i = 1; i < U.length; i++) {
+    if (s <= U_AT[i] || i === U.length - 1) {
+      const k = (s - U_AT[i - 1]) / (U_AT[i] - U_AT[i - 1]);
+      return [U[i - 1][0] + (U[i][0] - U[i - 1][0]) * k, U[i - 1][1] + (U[i][1] - U[i - 1][1]) * k];
+    }
+  }
+}
+function gateS(g) {
+  if (g.side === 'left') return g.at - HEDGE_TOP;
+  if (g.side === 'bottom') return U_SIDE + g.at - MID;
+  return U_SIDE + U_BASE + (H - MID - g.at);
+}
+function uPiece(s0, s1) {
+  const pts = [uAt(s0)];
+  for (let i = 1; i < U.length - 1; i++) if (U_AT[i] > s0 && U_AT[i] < s1) pts.push(U[i]);
+  pts.push(uAt(s1));
+  return { s0, s1, pts };
+}
+const GATE_SPANS = EDGE_GATES.map((g) => gateS(g)).sort((a, b) => a - b);
+const HEDGE_PIECES = (() => {
+  const out = [];
+  let s = 0;
+  for (const g of GATE_SPANS) { out.push(uPiece(s, g - GATE_GAP)); s = g + GATE_GAP; }
+  out.push(uPiece(s, U_TOTAL));
+  return out;
+})();
+
+function strokePieces(ctx, pieces, width, style) {
+  ctx.strokeStyle = style; ctx.lineWidth = width;
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const p of pieces) {
+    ctx.beginPath();
+    ctx.moveTo(p.pts[0][0], p.pts[0][1]);
+    for (let i = 1; i < p.pts.length; i++) ctx.lineTo(p.pts[i][0], p.pts[i][1]);
+    ctx.stroke();
+  }
+}
+
+function hedgeStrip(ctx, pieces) {
+  strokePieces(ctx, pieces, WALL + 0.4, INK);
+  strokePieces(ctx, pieces, WALL - 4.4, '#3f8a52');
+  strokePieces(ctx, pieces, WALL - 4.4, dots(ctx, '#1e5a40', { cell: 5, r: 1.4, angle: 0.8 }));
+  strokePieces(ctx, pieces, 13, '#58a868');
+  // Tidy leaf marks down the clipped top.
+  ctx.strokeStyle = '#2f7a46'; ctx.lineWidth = 1.4; ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.moveTo(a, top);
-  ctx.lineTo(a, bottom - r); ctx.arcTo(a, bottom, a + r, bottom, r);
-  ctx.lineTo(right - r, bottom); ctx.arcTo(right, bottom, right, bottom - r, r);
-  ctx.lineTo(right, top); ctx.lineTo(rb, top);
-  ctx.lineTo(rb, inner); ctx.lineTo(b, inner);
-  ctx.lineTo(b, top);
-  ctx.closePath();
+  for (const p of pieces) {
+    for (let s = p.s0 + 12, i = 0; s < p.s1 - 10; s += 18, i++) {
+      const [x0, y0] = uAt(s), [x1, y1] = uAt(s + 1);
+      const side = i % 2 ? 2.5 : -2.5;
+      const x = x0 + (y1 - y0) * side, y = y0 + (x1 - x0) * side;
+      ctx.moveTo(x - 3, y + 1.5); ctx.quadraticCurveTo(x, y - 2, x + 3, y + 1.5);
+    }
+  }
+  ctx.stroke();
+}
+
+// A closed iron gate between two brick pillars where a path meets the hedge.
+function edgeGate(ctx, g) {
+  const s = gateS(g);
+  if (g.side === 'bottom') {
+    // Faces us, like the school gate at the top: arched bars, a gold emblem.
+    const c = g.at, y = H - 4, x0 = c - 34, x1 = c + 34;
+    const arch = (x) => Math.sin(Math.PI * (x - x0) / (x1 - x0)) * 8;
+    for (let x = x0 + 8; x < x1 - 4; x += 8.5) {
+      const top = y - 24 - arch(x);
+      ctx.beginPath(); ctx.moveTo(x, y - 2); ctx.lineTo(x, top); inkLine(ctx, '#2f7a46', 2, 1);
+      ctx.beginPath(); ctx.moveTo(x - 3, top); ctx.lineTo(x, top - 6); ctx.lineTo(x + 3, top); ctx.closePath(); inked(ctx, C.yellow6, 1.2);
+    }
+    ctx.beginPath(); ctx.moveTo(x0, y - 6); ctx.lineTo(x1, y - 6); inkLine(ctx, '#2f7a46', 3, 1.1);
+    ctx.beginPath(); for (let x = x0; x <= x1; x += 2) ctx.lineTo(x, y - 20 - arch(x)); inkLine(ctx, '#2f7a46', 3, 1.1);
+    ctx.beginPath(); ctx.arc(c, y - 13, 5, 0, TAU); inked(ctx, C.yellow6, 1.4);
+    ctx.strokeStyle = INK; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(c, y - 18); ctx.lineTo(c, y - 2); ctx.stroke();
+    brickPillar(ctx, x0, y, 34);
+    brickPillar(ctx, x1, y, 34);
+    return;
+  }
+  // On a side we look down along the gate: its top rail, a row of gold
+  // spear tips, and its shadow on the path. The hedge below stands in front
+  // of the lower pillar, so its rounded end hides that pillar's foot.
+  const x = g.side === 'left' ? MID : W - MID, c = g.at;
+  const yTop = c - 26, yBot = c + 36, rise = 10;
+  const shade = g.side === 'left' ? 1 : -1;
+  ctx.fillStyle = 'rgba(30,90,64,0.35)';
+  ctx.fillRect(x + shade * 3 - 2, yTop, 4, yBot - yTop - 4);
+  brickPillar(ctx, x, yTop, 30);
+  ctx.beginPath(); ctx.moveTo(x, yTop - rise + 2); ctx.lineTo(x, yBot - rise - 4);
+  inkLine(ctx, '#2f7a46', 3.4, 1.2);
+  for (let y = yTop - rise + 6; y < yBot - rise - 4; y += 6) {
+    ctx.beginPath(); ctx.arc(x, y, 1.7, 0, TAU); inked(ctx, C.yellow6, 0.9);
+  }
+  ctx.beginPath(); ctx.arc(x, c + 4 - rise, 3, 0, TAU); inked(ctx, C.yellow6, 1.2);
+  brickPillar(ctx, x, yBot, 30);
+  ctx.save();
+  ctx.beginPath(); ctx.rect(x - 20, yBot - 12, 40, 26); ctx.clip();
+  const below = g.side === 'left' ? uPiece(s + GATE_GAP, s + GATE_GAP + 40) : uPiece(s - GATE_GAP - 40, s - GATE_GAP);
+  hedgeStrip(ctx, [below]);
+  ctx.restore();
 }
 
 export function boundaryHedge(ctx) {
-  hedgeU(ctx, 0);
-  ctx.fillStyle = '#3f8a52'; ctx.fill();
-  ctx.save(); ctx.clip();
-  ctx.fillStyle = dots(ctx, '#1e5a40', { cell: 5, r: 1.4, angle: 0.8 });
-  ctx.fillRect(-10, 0, W + 20, H + 10);
-  ctx.restore();
-  hedgeU(ctx, 5);
-  ctx.fillStyle = '#58a868'; ctx.fill();
-  // Tidy leaf marks down the clipped top.
-  ctx.strokeStyle = '#2f7a46'; ctx.lineWidth = 1.4; ctx.lineCap = 'round';
-  const mid = WALL / 2;
-  ctx.beginPath();
-  for (let y = 30, i = 0; y < H - WALL - 10; y += 18, i++) {
-    const dx = i % 2 ? 2.5 : -2.5;
-    for (const x of [mid + dx, W - mid - dx]) { ctx.moveTo(x - 3, y + 1.5); ctx.quadraticCurveTo(x, y - 2, x + 3, y + 1.5); }
-  }
-  for (let x = WALL + 14, i = 0; x < W - WALL - 10; x += 18, i++) {
-    const y = H - mid + (i % 2 ? 2 : -2);
-    ctx.moveTo(x - 3, y + 1.5); ctx.quadraticCurveTo(x, y - 2, x + 3, y + 1.5);
-  }
-  ctx.stroke();
-  hedgeU(ctx, 0);
-  inked(ctx, null, 2.4);
+  hedgeStrip(ctx, HEDGE_PIECES);
+  for (const g of EDGE_GATES) edgeGate(ctx, g);
 }
 
 // One leafy clump: an irregular lobed outline (not a circle), shaded on its
