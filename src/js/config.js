@@ -68,6 +68,12 @@ export const CONFIG = {
     jukeRange: 70
   },
 
+  // The alien girl from the swings. Rumble her hiding spot and she warps
+  // back to her swing, up to `charges` times; after that her magic fizzles
+  // and she runs like anyone else. She can still be bonked during the
+  // wind-up, before she blinks out. Phase lengths in seconds.
+  alien: { charges: 2, windup: 0.45, vanish: 0.16, fly: 0.5, appear: 0.32 },
+
   // The storm hammer, dug up in the sandbox: a short power-up. Its timer
   // pauses with the clock while Latte uses equipment.
   thunder: {

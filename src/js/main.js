@@ -266,7 +266,9 @@ function bonkRange() { return P.bonkRange * (player.thunder ? CONFIG.thunder.ran
 function autoBonkDelay(target) {
   const d = player.thunder ? CONFIG.thunder.autoBonkDelay : P.autoBonkDelay;
   // Frozen in fright after an ambush: they go down fast.
-  return target && target.state === 'alert' && target.startled ? Math.min(d, P.startledBonkDelay) : d;
+  // Winding up a warp: a split second to catch her before she's gone.
+  const quick = target && ((target.state === 'alert' && target.startled) || target.state === 'warp');
+  return quick ? Math.min(d, P.startledBonkDelay) : d;
 }
 
 // Dug up in the sandbox: a few seconds of storm hammer.
@@ -679,7 +681,32 @@ const studentHooks = {
   onHuff: (s) => {
     if (s.vis > 0.5) audio.huff();
   },
-  onSweat: (s) => { if (s.vis > 0.3) fx.sweat(s.x, s.y - s.z - 30); }
+  onSweat: (s) => { if (s.vis > 0.3) fx.sweat(s.x, s.y - s.z - 30); },
+  // The alien girl's warp home to the swings, phase by phase.
+  onWarp: (s, phase) => {
+    const seen = s.vis > 0.3;
+    const MAGIC = '#b388ff';
+    if (phase === 'windup') {
+      if (seen) { audio.charge(CONFIG.alien.windup); fx.word('ZORP!', s.x, s.y - 62, { color: MAGIC, size: 1 }); }
+      fx.sparkles(s.x, s.y, 8, { z: 20 });
+    } else if (phase === 'vanish') {
+      if (seen) audio.tone({ freq: 500, to: 2200, type: 'triangle', dur: 0.22, vol: 0.18 });
+      fx.sparkles(s.x, s.y, 16, { z: 24, speed: 160 });
+      fx.rings.push({ x: s.x, y: s.y, age: 0, life: 0.35, r0: 8, r1: 46, color: MAGIC });
+    } else if (phase === 'trail') {
+      fx.sparkles(s.x, s.y, 1, { z: s.z, speed: 30 });
+    } else if (phase === 'appear') {
+      audio.tone({ freq: 1900, to: 900, type: 'triangle', dur: 0.2, vol: 0.14 });
+      audio.tone({ freq: 1400, to: 2400, type: 'sine', dur: 0.18, vol: 0.1, at: 0.08 });
+      fx.sparkles(s.x, s.y, 14, { z: s.z + 10, speed: 140 });
+      fx.rings.push({ x: s.x, y: s.y, age: 0, life: 0.3, r0: 50, r1: 10, color: MAGIC });
+      fx.word('TA-DA!', s.x, s.y - s.z - 56, { color: C.yellow6, size: 0.9 });
+    } else if (phase === 'fizzle') {
+      if (seen) audio.tone({ freq: 700, to: 160, type: 'sawtooth', dur: 0.35, vol: 0.08 });
+      fx.word('fizzle...', s.x, s.y - 58, { color: '#d7d0e6', size: 0.8 });
+      fx.sparkles(s.x, s.y, 5, { z: 30, speed: 40, colors: ['#9a94a8', '#c9c3d6'] });
+    }
+  }
 };
 
 // Stay within bonk range of the same student for a full second and Latte

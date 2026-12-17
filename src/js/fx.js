@@ -63,6 +63,21 @@ export class FX {
     this.rings.push({ x, y, age: -0.05, life: 0.4, r0: 6, r1: 50 + combo * 6, color: C.yellow6 });
   }
 
+  // Magic sparkles: little stars that drift out and settle.
+  sparkles(x, y, n = 6, { z = 6, speed = 90, colors = ['#b388ff', C.yellow6, '#ffffff'] } = {}) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * TAU;
+      const s = speed * (0.4 + Math.random() * 0.8);
+      this.particles.push({
+        kind: 'star', x, y, z,
+        vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.6, vz: 40 + Math.random() * 90, gravity: 180,
+        rot: Math.random() * TAU, vr: (Math.random() - 0.5) * 10,
+        life: 0.45 + Math.random() * 0.35, age: 0,
+        color: colors[i % colors.length], size: 2 + Math.random() * 2.5
+      });
+    }
+  }
+
   dust(x, y, n = 3) {
     for (let i = 0; i < n; i++) {
       this.particles.push({

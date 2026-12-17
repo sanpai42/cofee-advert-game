@@ -9,7 +9,7 @@
 import { C, DUE_TAGS, PAID_TAG } from './brand.js';
 import { CONFIG } from './config.js';
 import { clearance, lineOfSight, resolveCircle } from './collision.js';
-import { SOLIDS, SIGHT_BLOCKERS, HIDE_SPOTS, SLIDE, SEESAW, SPAWNS, slowFactorAt, bushAt } from './world.js';
+import { SOLIDS, SIGHT_BLOCKERS, HIDE_SPOTS, SLIDE, SEESAW, SWINGS, SPAWNS, slowFactorAt, bushAt } from './world.js';
 import { INK, inked, inkLine, hardShadow } from './press.js';
 import { swingSeatPos } from './render.js';
 
@@ -24,6 +24,11 @@ const SKIN = ['#f7d2b6', '#e8b48f', '#c98a5e', '#9a6440', '#6e4630'];
 const HAIR = ['#2b1d14', '#5a3a22', '#141414', '#a0522d', '#e2b65a', '#3b2a1f'];
 const SHIRT = ['#4aa3df', C.red5, '#9b7bd8', '#ff9f43', '#2ec4b6', '#ff6fa8', '#5c7cfa', C.yellow6, '#20bf6b', '#a55eea'];
 const STYLES = ['short', 'ponytail', 'spiky', 'bob', 'cap', 'buns'];
+// Lavender skin, violet bob, antennae: the alien girl (see CONFIG.alien).
+const ALIEN_LOOK = { skin: '#c9b8ff', hair: '#6c3fc4', shirt: '#2ec4b6', style: 'alien' };
+const MAGIC = '#b388ff';
+const A = CONFIG.alien;
+const WARP_END = A.windup + A.vanish + A.fly + A.appear;
 
 // Personalities, dealt round-robin so every round has a mix.
 const KINDS = [
@@ -40,6 +45,8 @@ export function createStudents(now = 0) {
   slideBusyUntil = 0;
   return SPAWNS.map((sp, i) => {
     const k = sp.activity === 'slideTop' ? KINDS[2] : KINDS[i % KINDS.length];
+    // The hider who starts on the swings is from somewhere else entirely.
+    const alien = sp.activity === 'swing' && !!k.hide;
     return {
       id: i,
       x: sp.x, y: sp.y, z: sp.activity === 'slideTop' ? 46 : 0,
@@ -48,12 +55,15 @@ export function createStudents(now = 0) {
       home: { x: sp.x, y: sp.y },
       activity: sp.activity,
       seat: sp.seat, side: sp.side,
-      look: {
+      look: alien ? ALIEN_LOOK : {
         skin: SKIN[(i * 3) % SKIN.length],
         hair: HAIR[(i * 5) % HAIR.length],
         shirt: SHIRT[i % SHIRT.length],
         style: STYLES[i % STYLES.length]
       },
+      alien,
+      magic: alien ? A.charges : 0, // warps left
+      warp: null,
       tag: DUE_TAGS[i % DUE_TAGS.length],
       endurance: 1,
       ...k,
@@ -91,7 +101,7 @@ export function onSlide(s) {
 }
 
 export function bonkable(s) {
-  return s.state !== 'bonked' && !onSlide(s);
+  return s.state !== 'bonked' && !onSlide(s) && !(s.state === 'warp' && s.t >= A.windup);
 }
 
 // ------------------------------------------------------------------ AI
@@ -142,8 +152,19 @@ export function updateStudents(students, dt, ctx) {
           } else s.calmT = 0;
         }
         break;
-      case 'hide':
-        if (hide(s, dt, dist, player) === 'startled') alert(s, hooks, scene, true);
+      case 'hide': {
+        const r = hide(s, dt, dist, player);
+        // Found out. The alien girl blinks home to her swing while her magic lasts.
+        if ((r === 'startled' || r === 'found') && s.alien) {
+          if (s.magic > 0) { startWarp(s, scene, hooks); break; }
+          if (!s.fizzled) { s.fizzled = true; hooks.onWarp?.(s, 'fizzle'); }
+        }
+        if (r === 'startled') alert(s, hooks, scene, true);
+        else if (r) setState(s, 'flee');
+        break;
+      }
+      case 'warp':
+        warp(s, dt, scene, hooks);
         break;
       case 'toLadder':
         toLadder(s, dt, dist, hooks, scene.time);
@@ -154,10 +175,11 @@ export function updateStudents(students, dt, ctx) {
         break;
     }
 
+    if (s.state === 'warp') continue;
     if (s.z === 0 && s.state !== 'idle') resolveCircle(s, S.radius, SOLIDS);
     // Gentle push apart so they don't stack.
     for (const o of students) {
-      if (o === s || o.state === 'bonked' || o.z > 0 || s.z > 0) continue;
+      if (o === s || o.state === 'bonked' || o.state === 'warp' || o.z > 0 || s.z > 0) continue;
       const ox = s.x - o.x, oy = s.y - o.y;
       const d = Math.hypot(ox, oy);
       if (d > 0 && d < S.radius * 2) {
@@ -173,20 +195,82 @@ function setState(s, state) {
   s.t = 0;
 }
 
+// Off the swing (landing in front of it) or the see-saw, for good.
+function hopOff(s, scene) {
+  if (s.activity === 'swing') {
+    const p = swingSeatPos(s.seat, scene.swingPhase[s.seat]);
+    s.x = p.x; s.y = p.y + 16;
+    scene.swingOccupied[s.seat] = false;
+    s.activity = 'wander';
+  } else if (s.activity === 'seesaw') {
+    scene.seesawRiders = Math.max(0, scene.seesawRiders - 1);
+    s.activity = 'wander';
+  }
+}
+
+// ------------------------------------------------------------ alien warp
+// Wind-up (spinning, glowing: still bonkable), vanish, a comet arc back to
+// the swings, then she pops back onto a free seat and swings like nothing
+// happened. Her own seat if Latte isn't on it.
+
+function startWarp(s, scene, hooks) {
+  s.magic--;
+  let seat = s.seat;
+  if (scene.swingOccupied[seat]) seat = scene.swingOccupied.findIndex((o) => !o);
+  const p = seat >= 0 ? swingSeatPos(seat, scene.swingPhase[seat]) : null;
+  s.warp = { x0: s.x, y0: s.y, x1: p ? p.x : (SWINGS.x1 + SWINGS.x2) / 2, y1: p ? p.y : SWINGS.y + 60, seat, trail: 0 };
+  // A higher arc for a longer trip, but never out of the top of the view.
+  s.warp.arc = Math.min(90, 0.3 * Math.hypot(s.warp.x1 - s.x, s.warp.y1 - s.y));
+  setState(s, 'warp');
+  s.vx = s.vy = 0;
+  s.bubble = 0;
+  hooks.onWarp?.(s, 'windup');
+}
+
+function warp(s, dt, scene, hooks) {
+  const w = s.warp, t = s.t;
+  const flyAt = A.windup + A.vanish, landAt = flyAt + A.fly;
+  if (t < A.windup) {
+    s.z = 8 * (t / A.windup); // lifts off the ground as the spell builds
+  } else if (t < flyAt) {
+    if (!w.gone) { w.gone = true; hooks.onWarp?.(s, 'vanish'); }
+  } else if (t < landAt) {
+    // A comet arc, high over everything, home to the swings.
+    const k = (t - flyAt) / A.fly;
+    const e = k * k * (3 - 2 * k);
+    s.x = w.x0 + (w.x1 - w.x0) * e;
+    s.y = w.y0 + (w.y1 - w.y0) * e;
+    s.z = 20 + Math.sin(k * Math.PI) * w.arc;
+    w.trail -= dt;
+    if (w.trail <= 0) { w.trail = 0.025; hooks.onWarp?.(s, 'trail'); }
+  } else {
+    if (!w.landed) {
+      w.landed = true;
+      // Latte may have sat down on it meanwhile: take any free seat.
+      if (w.seat >= 0 && scene.swingOccupied[w.seat]) w.seat = scene.swingOccupied.findIndex((o) => !o);
+      if (w.seat >= 0) { s.seat = w.seat; s.activity = 'swing'; scene.swingOccupied[w.seat] = true; }
+      else { s.activity = 'wander'; s.x = w.x1; s.y = w.y1; s.home = { x: s.x, y: s.y }; s.wx = s.x; s.wy = s.y; }
+      hooks.onWarp?.(s, 'appear');
+    }
+    if (s.activity === 'swing') {
+      const p = swingSeatPos(s.seat, scene.swingPhase[s.seat]);
+      s.x = p.x; s.y = p.y; s.z = 14 + p.z;
+    } else s.z = 0;
+    if (t >= WARP_END) { setState(s, 'idle'); s.warp = null; s.calmT = 0; }
+  }
+}
+
 function alert(s, hooks, scene, startled = false) {
+  // Only a student still sitting on the swing or see-saw hops off it.
+  // (Re-running the hop for one who'd long left snapped them back to the seat.)
+  const onSeat = s.state === 'idle';
   setState(s, 'alert');
   // The kid up on the slide can't be bonked up there and escapes down the
   // chute; a fright freeze would only throw off the slide timing.
   s.startled = startled && s.activity !== 'slideTop';
   s.freeze = s.startled ? S.startleFreeze : S.alertFreeze;
   s.bubble = 0.9;
-  if (s.activity === 'swing') {
-    // Jump off the swing, landing in front of it.
-    const p = swingSeatPos(s.seat, scene.swingPhase[s.seat]);
-    s.x = p.x; s.y = p.y + 16;
-    scene.swingOccupied[s.seat] = false;
-  }
-  if (s.activity === 'seesaw') scene.seesawRiders = Math.max(0, scene.seesawRiders - 1);
+  if (onSeat) hopOff(s, scene);
   // Hop down to the ground (the slide-top kid stays up: they leave by the chute).
   if (s.activity !== 'slideTop') s.z = 0;
   hooks.onAlert?.(s);
@@ -363,8 +447,8 @@ function hide(s, dt, dist, player) {
   if (dist < 110 || (seen && dist < 200 && d < 10) || s.t > 7) {
     s.stamina = Math.max(s.stamina, S.staminaMax * 0.6);
     if (dist < 110 && !seen) return 'startled';
-    setState(s, 'flee');
-    return;
+    // Spotted at the spot ('found'), or just tired of waiting ('restless').
+    return dist < 110 || seen ? 'found' : 'restless';
   }
   if (d > 4) {
     const sp = CONFIG.player.speed * s.speed * slowFactorAt(s.x, s.y);
@@ -428,14 +512,8 @@ function slide(s, dt, hooks) {
 // the swings and see-saw hop off first. The slide kid is out of earshot.
 export function stun(s, scene, dur) {
   if (s.state === 'bonked' || onSlide(s)) return;
-  if (s.state === 'idle') {
-    if (s.activity === 'swing') {
-      const p = swingSeatPos(s.seat, scene.swingPhase[s.seat]);
-      s.x = p.x; s.y = p.y + 16;
-      scene.swingOccupied[s.seat] = false;
-    }
-    if (s.activity === 'seesaw') scene.seesawRiders = Math.max(0, scene.seesawRiders - 1);
-  }
+  if (s.state === 'warp') return; // mid-spell: the bell can't reach her
+  if (s.state === 'idle') hopOff(s, scene);
   s.z = 0;
   s.state = 'alert';
   s.startled = false;
@@ -482,6 +560,15 @@ export function drawStudent(ctx, s, opts = {}) {
   } else if (s.state === 'hide' && Math.hypot(s.vx, s.vy) < 5) {
     sy = 0.8;
   }
+  // Mid-warp: spinning up, beaming out, a comet in flight, popping back in.
+  let glow = 0;
+  if (s.state === 'warp') {
+    const t = s.t, flyAt = A.windup + A.vanish, landAt = flyAt + A.fly;
+    if (t >= flyAt && t < landAt) { if (!sil) drawComet(ctx, s); return; }
+    if (t < A.windup) { const k = t / A.windup; sx = Math.cos(k * k * 16); glow = k; }
+    else if (t < flyAt) { const k = (t - A.windup) / A.vanish; sx = 0.15 * (1 - k); sy = 1 + k; glow = 1; }
+    else { const k = Math.min(1, (t - landAt) / A.appear); sx = sy = Math.max(0.01, easeOutBack(k)); glow = 1 - k; }
+  }
   const hop = moving && !bonked ? Math.abs(Math.sin(run)) * 3 : 0;
   // Frozen in fright after an ambush: trembling on the spot. Strike now!
   const frozen = s.state === 'alert' && s.startled;
@@ -489,6 +576,7 @@ export function drawStudent(ctx, s, opts = {}) {
   const y = s.y - s.z - hop;
 
   if (!sil) hardShadow(ctx, s.x, s.y + 1, 11, 4.5);
+  if (glow > 0 && !sil) drawAura(ctx, x, s.y, s.y - s.z, glow, s.anim);
   // Ink outlines, as in print: thinner than the props', since kids are small.
   const ink = (fill) => { if (sil) { ctx.fillStyle = '#000'; ctx.fill(); } else inked(ctx, fill, 1.5); };
 
@@ -549,7 +637,15 @@ export function drawStudent(ctx, s, opts = {}) {
   const hy = -29;
   ctx.beginPath(); ctx.arc(0, hy, 9, 0, TAU); ink(L.skin);
   if (!sil) drawHair(ctx, L, hy, face);
+  if (!sil && L.style === 'alien') drawAntennae(ctx, hy, s.anim, bonked);
   if (!sil) drawFace(ctx, s, hy, face, panicked, bonked);
+  // Her warps left, as little stars circling her head.
+  if (!sil && s.alien && !bonked && s.state !== 'warp') {
+    for (let i = 0; i < s.magic; i++) {
+      const a = s.anim * 2.4 + (i * TAU) / Math.max(1, s.magic);
+      sparkle(ctx, Math.cos(a) * 12, hy - 14 + Math.sin(a) * 3.5, 3.2, C.yellow6);
+    }
+  }
   ctx.restore();
 
   if (sil) return;
@@ -561,7 +657,7 @@ export function drawStudent(ctx, s, opts = {}) {
     ctx.beginPath(); ctx.moveTo(x + 7, by); ctx.lineTo(x + 17, by); ctx.moveTo(x + 12, by - 5); ctx.lineTo(x + 12, by + 5); ctx.stroke();
   }
   // Above the head: the fee tag, an alert bubble, dizzy stars.
-  const top = y - 44 * (bonked ? sy : 1);
+  const top = y - (s.alien ? 58 : 44) * (bonked ? sy : 1); // her antennae need headroom
   if (bonked) drawDizzy(ctx, x, top + 6, s.bonkT);
   drawTag(ctx, x, top - 4, bonked ? PAID_TAG : s.tag, bonked);
   if (s.bubble > 0) drawAlertBubble(ctx, x + 14, top - 18, s.bubble, s.startled);
@@ -592,6 +688,11 @@ function drawHair(ctx, L, hy, face) {
       ctx.fillStyle = C.primary6;
       ctx.beginPath(); ctx.arc(0, hy - 2, 9.5, Math.PI, TAU); ctx.fill(); ctx.stroke();
       ctx.fillRect(face > 0 ? 2 : -13, hy - 4, 11, 3);
+      break;
+    case 'alien':
+      // A short violet crop with a little flick at the front.
+      ctx.beginPath(); ctx.arc(0, hy - 2.5, 9.4, Math.PI * 1.1, TAU * 0.95); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(face * 1, hy - 10.5); ctx.quadraticCurveTo(face * 6, hy - 9, face * 7.5, hy - 5.5); ctx.quadraticCurveTo(face * 4, hy - 7, face * 1, hy - 7.5); ctx.closePath(); ctx.fill(); ctx.stroke();
       break;
     case 'buns':
       ctx.beginPath(); ctx.arc(0, hy - 2, 9.4, Math.PI, TAU); ctx.fill(); ctx.stroke();
@@ -627,10 +728,99 @@ function drawFace(ctx, s, hy, face, panicked, bonked) {
     ctx.fillStyle = '#262626';
     ctx.beginPath(); ctx.arc(-3.5 + ex * 1.4, hy, 1, 0, TAU); ctx.arc(3.5 + ex * 1.4, hy, 1, 0, TAU); ctx.fill();
     ctx.beginPath(); ctx.ellipse(ex, hy + 5, 1.8, 2.4, 0, 0, TAU); ctx.fill();
+  } else if (s.alien) {
+    // Big glossy alien eyes, tilted, and a small smile.
+    for (const cx of [-3.6 + ex, 3.6 + ex]) {
+      ctx.fillStyle = '#262626';
+      ctx.beginPath(); ctx.ellipse(cx, hy, 2.2, 3, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(cx + 0.7, hy - 1.1, 0.8, 0, TAU); ctx.fill();
+    }
+    ctx.fillStyle = '#262626';
+    ctx.beginPath(); ctx.arc(ex, hy + 4.2, 1.8, 0.3, Math.PI - 0.3); ctx.stroke();
   } else {
     ctx.beginPath(); ctx.arc(-3.5 + ex, hy, 1.2, 0, TAU); ctx.arc(3.5 + ex, hy, 1.2, 0, TAU); ctx.fill();
     ctx.beginPath(); ctx.arc(ex, hy + 3, 2.4, 0.2, Math.PI - 0.2); ctx.stroke();
   }
+}
+
+// A four-point sparkle, inked.
+function sparkle(ctx, x, y, r, fill) {
+  ctx.beginPath();
+  ctx.moveTo(x, y - r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.quadraticCurveTo(x, y, x, y + r);
+  ctx.quadraticCurveTo(x, y, x - r, y);
+  ctx.quadraticCurveTo(x, y, x, y - r);
+  ctx.closePath();
+  inked(ctx, fill, 1);
+}
+
+// Two springy antennae with glowing star tips.
+function drawAntennae(ctx, hy, t, bonked) {
+  ctx.lineCap = 'round';
+  for (const side of [-1, 1]) {
+    const wob = bonked ? side * 3 : Math.sin(t * 5 + side) * 1.6;
+    const tx = side * 9 + wob, ty = hy - 24 + (bonked ? 8 : 0);
+    ctx.beginPath(); ctx.moveTo(side * 3.5, hy - 9); ctx.quadraticCurveTo(side * 3, hy - 19, tx, ty);
+    ctx.strokeStyle = INK; ctx.lineWidth = 2.6; ctx.stroke();
+    ctx.strokeStyle = '#6c3fc4'; ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.fillStyle = 'rgba(255, 224, 102, 0.5)';
+    ctx.beginPath(); ctx.arc(tx, ty, 5.6, 0, TAU); ctx.fill();
+    sparkle(ctx, tx, ty, bonked ? 2.6 : 4.4, bonked ? '#c9c9c9' : C.yellow6);
+  }
+}
+
+// The spell building: a magic circle turning on the ground, and sparkles
+// spinning round her.
+function drawAura(ctx, x, gy, y, k, t) {
+  ctx.save();
+  const r = 16 + 8 * k;
+  ctx.globalAlpha = Math.min(1, k * 2);
+  ctx.lineWidth = 2.4; ctx.strokeStyle = MAGIC;
+  ctx.beginPath(); ctx.ellipse(x, gy, r, r * 0.45, 0, 0, TAU); ctx.stroke();
+  ctx.lineWidth = 1.4; ctx.setLineDash([3, 4]); ctx.lineDashOffset = -t * 40;
+  ctx.beginPath(); ctx.ellipse(x, gy, r - 5, (r - 5) * 0.45, 0, 0, TAU); ctx.stroke();
+  ctx.setLineDash([]);
+  for (let i = 0; i < 4; i++) {
+    const a = t * 3 + (i * TAU) / 4;
+    ctx.fillStyle = C.yellow6;
+    ctx.beginPath(); ctx.arc(x + Math.cos(a) * r, gy + Math.sin(a) * r * 0.45, 1.6, 0, TAU); ctx.fill();
+  }
+  ctx.globalAlpha = Math.min(1, k * 1.5);
+  for (let i = 0; i < 5; i++) {
+    const a = t * 9 + (i * TAU) / 5;
+    sparkle(ctx, x + Math.cos(a) * 22, y - 20 + Math.sin(a) * 9 - k * 6, 2.6 + k * 1.4, i % 2 ? C.yellow6 : '#ffffff');
+  }
+  ctx.restore();
+}
+
+// In flight: a star-headed comet with a violet tail pointing back the way
+// she came.
+function drawComet(ctx, s) {
+  const w = s.warp;
+  const at = (k) => {
+    const e = k * k * (3 - 2 * k);
+    return { x: w.x0 + (w.x1 - w.x0) * e, y: w.y0 + (w.y1 - w.y0) * e - (20 + Math.sin(k * Math.PI) * w.arc) };
+  };
+  const k = Math.min(1, (s.t - A.windup - A.vanish) / A.fly);
+  const head = at(k), tail = at(Math.max(0, k - 0.22));
+  const dx = head.x - tail.x, dy = head.y - tail.y, len = Math.hypot(dx, dy) || 1;
+  const nx = -dy / len, ny = dx / len;
+  ctx.beginPath();
+  ctx.moveTo(head.x + nx * 7, head.y + ny * 7);
+  ctx.quadraticCurveTo((head.x + tail.x) / 2 + nx * 4, (head.y + tail.y) / 2 + ny * 4, tail.x, tail.y);
+  ctx.quadraticCurveTo((head.x + tail.x) / 2 - nx * 4, (head.y + tail.y) / 2 - ny * 4, head.x - nx * 7, head.y - ny * 7);
+  ctx.closePath();
+  inked(ctx, MAGIC, 1.8);
+  ctx.beginPath();
+  ctx.moveTo(head.x + nx * 3, head.y + ny * 3);
+  ctx.lineTo(tail.x + dx * 0.4, tail.y + dy * 0.4);
+  ctx.lineTo(head.x - nx * 3, head.y - ny * 3);
+  ctx.fillStyle = '#ffffff'; ctx.fill();
+  ctx.fillStyle = 'rgba(179, 136, 255, 0.4)';
+  ctx.beginPath(); ctx.arc(head.x, head.y, 13, 0, TAU); ctx.fill();
+  sparkle(ctx, head.x, head.y, 10, C.yellow6);
 }
 
 // Tag widths, measured once per label (re-measured after the font loads).
