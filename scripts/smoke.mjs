@@ -223,7 +223,7 @@ for (const vp of VIEWPORTS) {
   await finishRound();
   await page.waitForSelector('.ec-global.is-done', { timeout: 4000 }).catch(() => {});
   check(!(await visible('.ecg-form')), 'no name box on the second run');
-  const posted = [...mock.store.runs.values()].filter((r) => r.name === 'Wasd Dasher');
+  const posted = [...mock.store.runs.values()].filter((r) => r.name === 'Wasd Dasher' && !r.carried);
   check(posted.length === 2 && posted[0].player_id === posted[1].player_id, `two runs under one player (got ${posted.length})`);
   check(posted.every((r) => r.device === 'touch'), 'device should be touch');
 
@@ -242,6 +242,107 @@ for (const vp of VIEWPORTS) {
   if (errors.length) problems.push(`errors: ${errors.join(' | ')}`);
   console.log(`${problems.length ? '✗' : '✓'} global board${problems.length ? '\n   ' + problems.join('\n   ') : ''}`);
   failures += problems.length ? 1 : 0;
+  await page.close();
+}
+
+// Carry-over: a personal best from an older version (localStorage only) goes
+// on the board once, alongside the run that brought the player back.
+{
+  const mock = await startMockHighscores({ port: 0, host: '127.0.0.1', quiet: true });
+  const page = await browser.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error' && !boardNoise(m)) errors.push(m.text()); });
+  await page.setViewport(VIEWPORTS[2]);
+  const problems = [];
+  const check = (ok, what) => { if (!ok) problems.push(what); };
+  const hs = `${url.replace(/&hs=[^&]*/, '')}&hs=${encodeURIComponent(mock.url)}`;
+  const returning = (id, best) => page.evaluate((id, best) => {
+    localStorage.setItem('cofee-bonk-best', JSON.stringify(best));
+    localStorage.setItem('cofee-player', JSON.stringify({ id, name: '', seen: true }));
+  }, id, best);
+  const playLow = async (first) => {
+    if (!first) { await page.click('[data-replay]'); await page.waitForSelector('#endcard[hidden]'); }
+    await page.keyboard.down('ArrowRight'); await sleep(200); await page.keyboard.up('ArrowRight');
+    await page.evaluate(() => { window.__cofee.game.elapsed = 61.5; window.__cofee.bonkAll(); });
+    await page.waitForSelector('#endcard.is-on', { timeout: 8000 }).catch(() => {});
+    await sleep(800);
+  };
+  const ID = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+  const mine = (id) => [...mock.store.runs.values()].filter((r) => r.player_id === id);
+
+  await page.goto(hs, { waitUntil: 'load' });
+  await returning(ID, { score: 4321, ms: 30250 });
+  await page.reload({ waitUntil: 'load' });
+  await sleep(600);
+  await playLow(true);
+  await page.waitForSelector('.ecg-form', { timeout: 4000 }).catch(() => {});
+  check(/before.*4,321/.test(await page.$eval('.ec-global', (e) => e.textContent).catch(() => '')), 'name box should mention the best from before');
+  await page.screenshot({ path: join(shots, 'carry-1-ask.png') });
+  await page.type('#ecg-name', 'Old Timer');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('.ec-global.is-done', { timeout: 4000 }).catch(() => {});
+  await page.screenshot({ path: join(shots, 'carry-2-done.png') });
+  const runs1 = mine(ID);
+  const carried = runs1.filter((r) => r.carried);
+  check(runs1.length === 2 && carried.length === 1, `this run and the old best should both post (got ${runs1.length}, ${carried.length} carried)`);
+  check(carried[0]?.score === 4321 && carried[0]?.ms === 30250, 'carried best keeps its score and time');
+  check(/best from before is on the board/.test(await page.$eval('.ec-global', (e) => e.textContent)), 'done state should say the old best is on');
+  check(await page.evaluate(() => JSON.parse(localStorage.getItem('cofee-player')).carried === true), 'player should be marked carried');
+  // On the board, the carried row says where it came from.
+  await page.evaluate(() => window.__cofee.board.open());
+  await page.waitForSelector('.lb-item.is-you .lb-row', { timeout: 4000 }).catch(() => {});
+  await page.click('.lb-item.is-you .lb-row').catch(() => {});
+  await sleep(200);
+  check(/An earlier version/.test(await page.$eval('.lb-item.is-you', (e) => e.textContent).catch(() => '')), 'carried row should say "An earlier version"');
+  await page.screenshot({ path: join(shots, 'carry-3-board.png') });
+  await page.keyboard.press('Escape');
+  await sleep(400);
+  // Only once.
+  await playLow(false);
+  await page.waitForSelector('.ec-global.is-done', { timeout: 4000 }).catch(() => {});
+  const runs2 = mine(ID);
+  check(runs2.length === 3 && runs2.filter((r) => r.carried).length === 1, `second run should not carry again (got ${runs2.length})`);
+  check(!(await page.$('.ec-global .ecg-carry')), 'no carry note on the second endcard');
+
+  // A forged best (more than a run can score): the run still posts, the
+  // carry-over is dropped for good.
+  const ID2 = 'aaaaaaaa-bbbb-4ccc-8ddd-ffffffffffff';
+  await returning(ID2, { score: 999999, ms: 1 });
+  await page.evaluate(() => localStorage.setItem('cofee-player', JSON.stringify({ id: 'aaaaaaaa-bbbb-4ccc-8ddd-ffffffffffff', name: 'Forger', seen: true })));
+  await page.reload({ waitUntil: 'load' });
+  await sleep(600);
+  await playLow(true);
+  await page.waitForSelector('.ec-global.is-done', { timeout: 4000 }).catch(() => {});
+  const forged = mine(ID2);
+  check(forged.length === 1 && !forged[0].carried, `forged best should be refused, the run kept (got ${forged.length})`);
+  check(await page.evaluate(() => JSON.parse(localStorage.getItem('cofee-player')).carried === true), 'refused carry should not be offered again');
+
+  // A server without the carry-over route: not an outage. The run posts,
+  // the board stays, and the best waits for a later run.
+  const ID3 = 'aaaaaaaa-bbbb-4ccc-8ddd-000000000000';
+  await page.setRequestInterception(true);
+  const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' };
+  page.on('request', (req) => {
+    if (!req.url().endsWith('/scores/carryover')) return req.continue();
+    if (req.method() === 'OPTIONS') return req.respond({ status: 204, headers: cors, body: '' });
+    return req.respond({ status: 404, contentType: 'application/json', headers: cors, body: '{"error":"not_found"}' });
+  });
+  await page.evaluate(() => {
+    localStorage.setItem('cofee-bonk-best', JSON.stringify({ score: 4000, ms: 40000 }));
+    localStorage.setItem('cofee-player', JSON.stringify({ id: 'aaaaaaaa-bbbb-4ccc-8ddd-000000000000', name: 'Early Bird', seen: true }));
+  });
+  await page.reload({ waitUntil: 'load' });
+  await sleep(600);
+  await playLow(true);
+  await page.waitForSelector('.ec-global.is-done', { timeout: 4000 }).catch(() => {});
+  check(mine(ID3).length === 1, 'run should post when carry-over is missing');
+  check(await page.evaluate(() => !document.querySelector('.lb-tab').hidden), 'board should stay when carry-over is missing');
+  check(await page.evaluate(() => !JSON.parse(localStorage.getItem('cofee-player')).carried), 'best should wait for a server that takes it');
+  if (errors.length) problems.push(`errors: ${errors.join(' | ')}`);
+  console.log(`${problems.length ? '✗' : '✓'} carry-over${problems.length ? '\n   ' + problems.join('\n   ') : ''}`);
+  failures += problems.length ? 1 : 0;
+  await mock.close();
   await page.close();
 }
 

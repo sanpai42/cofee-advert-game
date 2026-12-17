@@ -591,6 +591,7 @@ function showEndcard() {
   board.setContext('end');
   board.endOfRun(endcard.globalEl, {
     ranked: !game.easy, // easy mode never goes on the board
+    localBest: score.prevBest, // the personal best from before this run
     score: score.total,
     ms: score.ms,
     won: game.won,

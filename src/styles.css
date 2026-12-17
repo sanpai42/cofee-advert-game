@@ -948,6 +948,9 @@ button {
   box-shadow: 0 3px 0 var(--yellow8);
 }
 .ecg-send:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--yellow8); }
+.ecg-carry { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--primary2); }
+.ecg-carry b { color: var(--yellow6); }
+.is-done .ecg-carry { margin: 2px 0 0; }
 .ecg-err { min-height: 0; margin: 4px 0 0; font-size: 12px; font-weight: 700; color: #ffb4ad; }
 .ecg-err:empty { display: none; }
 .ecg-status { margin: 2px 0; font-weight: 600; }

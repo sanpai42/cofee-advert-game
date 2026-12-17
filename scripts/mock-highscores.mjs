@@ -76,6 +76,31 @@ export function validate(b, R = RULES) {
   return null;
 }
 
+// The most one run can score: every student, the longest combo, every
+// assist, and the fastest win.
+export function maxScore(R = RULES) {
+  const firsts = Math.min(R.students, R.tools);
+  return R.students * R.bonk
+    + (R.students - 1) * (R.comboCap - 1) * R.comboStep
+    + firsts * R.assistFirst + (R.students - firsts) * R.assistRepeat
+    + Math.round((R.par - R.minMs / 1000) * R.perSecond);
+}
+
+// A carry-over: a personal best saved by a version of the game from before
+// the board. It has no breakdown, so only its range can be checked.
+export function validateCarry(b, R = RULES) {
+  const bad = (field, message) => ({ field, message });
+  if (!b || typeof b !== 'object') return bad('body', 'Expected a JSON object.');
+  if (!UUID.test(b.run_id ?? '')) return bad('run_id', 'run_id must be a UUID.');
+  if (!UUID.test(b.player_id ?? '')) return bad('player_id', 'player_id must be a UUID.');
+  if (!cleanName(b.name)) return bad('name', 'Pick a name with letters or numbers.');
+  if (b.device !== 'touch' && b.device !== 'keyboard') return bad('device', "device must be 'touch' or 'keyboard'.");
+  const max = maxScore(R);
+  if (!isInt(b.score) || b.score < 1 || b.score > max) return bad('score', `score must be 1-${max}.`);
+  if (b.ms !== null && (!isInt(b.ms) || b.ms < R.minMs || b.ms > R.maxMs)) return bad('ms', `ms must be null or ${R.minMs}-${R.maxMs}.`);
+  return null;
+}
+
 // Best first: higher score, then faster finish (no time sorts last), then
 // whoever got there first.
 export function better(a, b) {
@@ -99,13 +124,19 @@ export function createStore() {
 
   return {
     runs,
-    submit(b, ip) {
+    // One carry-over per player. The same run_id again only renames.
+    carry(b, ip) {
+      const had = [...runs.values()].find((r) => r.player_id === b.player_id && r.carried);
+      if (had && had.run_id !== b.run_id) return null;
+      return this.submit({ ...b, won: b.ms !== null, bonked: null, parts: null }, ip, true);
+    },
+    submit(b, ip, carried = false) {
       const name = cleanName(b.name);
       players.set(b.player_id, { name, updated_at: Date.now() });
       if (!runs.has(b.run_id)) {
         runs.set(b.run_id, {
           run_id: b.run_id, player_id: b.player_id, name, score: b.score, ms: b.ms, won: b.won,
-          bonked: b.bonked, parts: b.parts, device: b.device, ip, created_at: Date.now()
+          bonked: b.bonked, parts: b.parts, device: b.device, ip, carried, created_at: Date.now()
         });
       }
       const rows = board();
@@ -128,6 +159,7 @@ export function createStore() {
         score: r.score,
         ms: r.ms,
         device: r.device,
+        carried: r.carried,
         at: new Date(r.created_at).toISOString(),
         you: !!player && r.player_id === player
       }));
@@ -186,16 +218,18 @@ export function startMockHighscores({ port = 8787, host = '0.0.0.0', seedCount =
       send(res, 200, store.list({ page, limit, player: UUID.test(player ?? '') ? player : null }));
       return;
     }
-    if (req.method === 'POST' && url.pathname === `${PREFIX}/scores`) {
+    const carryover = url.pathname === `${PREFIX}/scores/carryover`;
+    if (req.method === 'POST' && (carryover || url.pathname === `${PREFIX}/scores`)) {
       let raw = '';
       req.on('data', (c) => { raw += c; if (raw.length > 4096) req.destroy(); });
       req.on('end', () => {
         let body;
         try { body = JSON.parse(raw); } catch { log(400); send(res, 400, { error: 'bad_json', field: 'body', message: 'Expected JSON.' }); return; }
-        const problem = validate(body);
+        const problem = carryover ? validateCarry(body) : validate(body);
         if (problem) { log(422); send(res, 422, { error: 'invalid', ...problem }); return; }
         const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
-        const out = store.submit(body, ip);
+        const out = carryover ? store.carry(body, ip) : store.submit(body, ip);
+        if (!out) { log(409); send(res, 409, { error: 'already_carried', message: 'This player already carried a best over.' }); return; }
         log(200);
         send(res, 200, out);
       });

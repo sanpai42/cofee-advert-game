@@ -67,7 +67,7 @@ Google's HTML5 validator before the first upload.
 **Tracking events:** `start`, `first_interaction`, `student_bonked {n, combo, bonus, assist, points, score, t}`,
 `complete {seconds, score}`, `timeout {bonked, score}`, `give_up {bonked, t, score}`, `endcard_shown {won, reason, score, easy}`, `easy_mode {on}`,
 `interact {item}`, `power_up {kind}`, `endcard_tab {tab}`, `cta_click {target, url}`, `retry`, `mute_toggle {muted}`,
-`leaderboard_open {context}`, `leaderboard_submit {rank, best}`.
+`leaderboard_open {context}`, `leaderboard_submit {rank, best, carried}`.
 Each event goes to `window.cofeeAdTrack(e)` if it's defined, and to the parent
 frame as `postMessage({ source: 'cofee-playable', event, ... })`.
 
@@ -136,6 +136,14 @@ frame as `postMessage({ source: 'cofee-playable', event, ... })`.
     random player id are kept in localStorage, and every later run with a
     score is posted automatically under that name, with the finish time and
     device (touch or keyboard).
+  - Players from before the board keep their record. Once per player, after
+    their first ranked run, the personal best saved on their device goes on
+    the board too (`POST /scores/carryover`), unless the new run already
+    beat it. The name box says so ("Your best from before, 3,120, goes on
+    too"), and the carried row reads "From: An earlier version" when
+    expanded. Easy-mode runs don't trigger it. A server without that route
+    answers 404, and the game keeps the best to try again later, with the
+    board still up.
   - The board slides in from the left. Open it with the arrow tab on the
     left edge (on the quest card and the endcard) or a swipe right on the
     endcard. It shows one row per player (their best run), ten to a page,

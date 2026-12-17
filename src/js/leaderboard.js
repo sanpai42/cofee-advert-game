@@ -10,6 +10,8 @@
 //   - On the endcard, the first time: a name box. The name is kept in
 //     localStorage, and every later run is posted under it automatically.
 //   - Their global rank, with "See the board".
+//   - Once per player, their personal best from before (localStorage) is
+//     carried over to the board too, so returning players keep their record.
 //   - A board that slides in from the left: an arrow tab on the left edge
 //     (on the quest card and the endcard), or a swipe right on the endcard.
 //     One row per player (their best run), ten to a page. Tap a row to
@@ -22,7 +24,7 @@
 //
 // The API: GET /health, POST /scores, GET /scores?page&limit&player.
 
-import { formatScore, formatTime } from './score.js';
+import { beats, formatScore, formatTime } from './score.js';
 import { inAdContainer, track } from './ad.js';
 
 const API = 'https://highscores.dev.cofee.life/v1/game-highscore';
@@ -89,13 +91,14 @@ function loadPlayer() {
   const player = {
     id: typeof p.id === 'string' && /^[0-9a-f-]{36}$/i.test(p.id) ? p.id : uuid(),
     name: cleanName(p.name),
-    seen: p.seen === true // has opened the board; no more peeking
+    seen: p.seen === true, // has opened the board; no more peeking
+    carried: p.carried === true // their pre-board best is on the board (or can't be)
   };
   savePlayer(player);
   return player;
 }
 function savePlayer(p) {
-  try { localStorage.setItem(KEY, JSON.stringify({ id: p.id, name: p.name, seen: p.seen })); } catch { /* blocked */ }
+  try { localStorage.setItem(KEY, JSON.stringify({ id: p.id, name: p.name, seen: p.seen, carried: p.carried })); } catch { /* blocked */ }
 }
 
 // "16 Dec, 11:42" in the player's own time, or '' if there's no date.
@@ -381,7 +384,8 @@ export class Board {
       ['Score', score],
       ['Time', time || 'Did not finish'],
       ['Played on', r.device === 'touch' ? 'Phone' : r.device === 'keyboard' ? 'PC' : '?'],
-      when && ['When', when]
+      when && ['When', when],
+      r.carried && ['From', 'An earlier version']
     ].filter(Boolean);
     // Your own row starts expanded; tapping any other row folds it away.
     return `<li class="lb-item${medal}${r.you ? ' is-you is-open' : ''}">
@@ -398,28 +402,45 @@ export class Board {
   // ------------------------------------------------------------ endcard
 
   // A round ended and the endcard is up. slot: the endcard's global block.
-  // run: { ranked, score, ms, won, bonked, parts, device }. An unranked run
-  // (easy mode) is never posted.
-  async endOfRun(slot, { ranked = true, ...run }) {
+  // run: { ranked, localBest, score, ms, won, bonked, parts, device }. An
+  // unranked run (easy mode) is never posted. localBest is the personal best
+  // from before this run: after a ranked run, once per player, it's carried
+  // over to the board, so people who played before the board keep their record.
+  async endOfRun(slot, { ranked = true, localBest = null, ...run }) {
     this.slot = slot;
     this.run = ranked && run.score > 0 ? { ...run, runId: uuid(), build: buildId() } : null;
+    this.carry = null;
+    if (ranked && !this.player.carried) {
+      const best = localBest && localBest.score > 0 ? localBest : null;
+      // Nothing older to carry, or this run already beat it: done for good.
+      if (!best || (this.run && !beats(best, this.run))) this.setCarried();
+      else this.carry = { score: best.score, ms: best.ms, device: run.device, runId: uuid(), build: buildId() };
+    }
     slot.hidden = true;
     if (!this.base) return;
     // The board may have been down at load; ask again (cheap, one request).
     if (!(await this.probe())) return;
     this.peek(2000); // once the endcard has settled
-    if (!this.run) return;
+    if (!this.run && !this.carry) return;
     if (this.player.name) this.submit();
     else this.ask();
   }
 
+  setCarried() {
+    this.player.carried = true;
+    savePlayer(this.player);
+  }
+
   ask(error = '') {
     const s = this.slot;
+    const c = this.carry && !this.player.carried ? this.carry : null;
     s.hidden = false;
     s.className = 'ec-global is-ask';
     s.innerHTML = `
       <form class="ecg-form" novalidate>
-        <label for="ecg-name">Put your score on the <b>global board</b></label>
+        <label for="ecg-name">Put your ${this.run ? 'score' : 'best'} on the <b>global board</b></label>
+        ${c && this.run ? `<p class="ecg-carry">Your best from before, <b>${formatScore(c.score)}</b>${c.ms != null ? ` (${formatTime(c.ms)})` : ''}, goes on too.</p>` : ''}
+        ${c && !this.run ? `<p class="ecg-carry">Your best from before: <b>${formatScore(c.score)}</b>${c.ms != null ? ` (${formatTime(c.ms)})` : ''}</p>` : ''}
         <div class="ecg-row">
           <input id="ecg-name" name="name" maxlength="${NAME_MAX}" placeholder="Your name" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="send" value="${esc(this.player.name)}" />
           <button type="submit" class="ecg-send">Submit</button>
@@ -442,49 +463,88 @@ export class Board {
     s.querySelector('[data-view]').addEventListener('click', () => { this.sound(); this.open(); });
   }
 
+  // Posts this run, then (once) the carried-over best. Re-posting the same
+  // run_id only renames: that's how "change" works.
   async submit() {
     const s = this.slot;
     const run = this.run;
-    if (!run) return;
+    const carry = this.carry;
+    if (!run && !carry) return;
     s.hidden = false;
     s.className = 'ec-global is-sending';
-    s.innerHTML = '<p class="ecg-status">Posting your score…</p>';
-    let r;
-    try {
-      r = await this.call('/scores', {
-        run_id: run.runId,
-        player_id: this.player.id,
-        name: this.player.name,
-        score: run.score,
-        ms: run.ms,
-        won: run.won,
-        bonked: run.bonked,
-        parts: run.parts,
-        device: run.device,
-        build: run.build
-      });
-    } catch (e) {
-      if (run !== this.run) return;
-      const err = this.failed(e);
-      if (!err) return;
-      // A name problem: ask again, with the server's reason. Anything else
-      // (a run it won't accept, too many posts): say so, keep the endcard.
-      const body = err.body || {};
-      if (body.field === 'name') { this.ask(typeof body.message === 'string' ? body.message : 'Try another name.'); return; }
+    s.innerHTML = `<p class="ecg-status">Posting your ${run ? 'score' : 'best'}…</p>`;
+    const stale = () => run !== this.run || carry !== this.carry;
+    let r = null;
+    if (run) {
+      try {
+        r = await this.call('/scores', {
+          run_id: run.runId,
+          player_id: this.player.id,
+          name: this.player.name,
+          score: run.score,
+          ms: run.ms,
+          won: run.won,
+          bonked: run.bonked,
+          parts: run.parts,
+          device: run.device,
+          build: run.build
+        });
+      } catch (e) {
+        if (stale()) return;
+        const err = this.failed(e);
+        if (!err) return;
+        // A name problem: ask again, with the server's reason. Anything else
+        // (a run it won't accept, too many posts): say so, keep the endcard.
+        const body = err.body || {};
+        if (body.field === 'name') { this.ask(typeof body.message === 'string' ? body.message : 'Try another name.'); return; }
+        s.className = 'ec-global';
+        s.innerHTML = `<p class="ecg-status">${err.status === 429 ? 'Too many tries. Give it a minute.' : "This run couldn't go on the board."}</p>`;
+        return;
+      }
+    }
+    let carried = false;
+    if (carry) {
+      try {
+        r = await this.call('/scores/carryover', {
+          run_id: carry.runId,
+          player_id: this.player.id,
+          name: this.player.name,
+          score: carry.score,
+          ms: carry.ms,
+          device: carry.device,
+          build: carry.build
+        });
+        carried = true;
+        this.setCarried();
+      } catch (e) {
+        if (stale()) return;
+        const status = e && e.status;
+        // 404/405: this server doesn't take carry-overs (yet). Not an outage:
+        // keep the board, and try again after a later run.
+        if (status !== 404 && status !== 405) {
+          const err = this.failed(e);
+          if (!err) return;
+          if ((err.body || {}).field === 'name') { this.ask(err.body.message || 'Try another name.'); return; }
+          // Already carried, out of range, or the carry-over has closed: it
+          // won't go on, so stop offering it. A busy server can retry later.
+          if (status !== 429) { this.carry = null; this.setCarried(); }
+        }
+      }
+    }
+    if (stale()) return;
+    if (!r) {
       s.className = 'ec-global';
-      s.innerHTML = `<p class="ecg-status">${err.status === 429 ? 'Too many tries. Give it a minute.' : "This run couldn't go on the board."}</p>`;
+      s.innerHTML = '<p class="ecg-status">Your earlier best couldn\'t go on the board this time.</p>';
       return;
     }
-    if (run !== this.run) return;
-    track('leaderboard_submit', { rank: r.rank, best: !!r.is_best });
-    const pages = Math.ceil((r.rank || 1) / PAGE_SIZE);
-    this.youPage = pages;
+    track('leaderboard_submit', { rank: r.rank, best: !!r.is_best, carried });
+    this.youPage = Math.ceil((r.rank || 1) / PAGE_SIZE);
     s.className = 'ec-global is-done';
     s.innerHTML = `
       <p class="ecg-rank"><span>${r.is_best === false ? 'Your best' : 'Global rank'}</span><b>#${formatScore(r.rank || 0)}</b><span>of ${formatScore(r.total || 0)}</span></p>
+      ${carried ? '<p class="ecg-carry">Your best from before is on the board too.</p>' : ''}
       <p class="ecg-meta">as <b>${esc(this.player.name)}</b> <button data-rename>change</button></p>
       <button class="ecg-view" data-view>See the board ${CHEVRON}</button>`;
-    // Re-posting the same run_id only updates the name; it isn't a new run.
     s.querySelector('[data-rename]').addEventListener('click', () => { this.sound(); this.ask(); s.querySelector('input').select(); });
     s.querySelector('[data-view]').addEventListener('click', () => { this.sound(); this.open(); });
     this.tab.classList.add('is-nudge');
