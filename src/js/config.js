@@ -6,7 +6,7 @@ export const CONFIG = {
 
   // The camera picks a zoom so roughly this many world units² are on screen,
   // whatever the viewport's shape: a phone sees a tall slice, desktop a wide one.
-  camera: { targetArea: 320 * 560, minZoom: 0.8, maxZoom: 1.8, lerp: 7, lookAhead: 0.28, scoutZoom: 0.66 },
+  camera: { targetArea: 320 * 560 * 1.2, minZoom: 0.8, maxZoom: 1.8, lerp: 7, lookAhead: 0.28, scoutZoom: 0.66 },
 
   // The clock is a fuse: a short start, and each bonk buys roughly the time
   // needed to reach the next nearest student. Weak runs end fast; good runs keep going.

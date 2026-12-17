@@ -16,6 +16,7 @@ import { paintGround, buildProps } from './render.js';
 import { createStudents, updateStudents, drawStudent, remaining, bonkable, bonk, sortKey, stun } from './students.js';
 import { Interactions } from './interact.js';
 import { SIGHT_BLOCKERS, SOLIDS, PLAYER_START, SWINGS, SEESAW, SLIDE, MERRY, COURT, bushAt } from './world.js';
+import { startTutorials } from './tutorial.js';
 import { findPath } from './pathfind.js';
 import * as ad from './ad.js';
 import { Quality, weakDevice } from './quality.js';
@@ -180,6 +181,8 @@ const input = new Input(canvas, $('#joy'), $('#knob'), hud.bonk);
 for (const ev of ['pointerup', 'touchend', 'click', 'keydown']) {
   window.addEventListener(ev, () => { if (!paused) audio.unlock(); }, true);
 }
+
+startTutorials(hud.hint);
 
 input.on('first', () => {
   audio.unlock();
