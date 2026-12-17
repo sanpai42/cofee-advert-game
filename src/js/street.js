@@ -285,14 +285,15 @@ function vehicle(kind, color, scale, dir) {
   if (kind === 'bus') {
     roundRect(g, -L / 2, -H, L, H - 4, 7);
     inked(g, color, 2.2);
-    g.fillStyle = C.yellow6; g.fillRect(-L / 2 + 2, -17, L - 4, 5);
+    g.fillStyle = C.yellow6; g.fillRect(-L / 2 + 2, -11, L - 4, 3);
     for (let x = -L / 2 + 10; x < L / 2 - 26; x += 20) { g.beginPath(); g.rect(x, -H + 6, 15, 13); inked(g, glass, 1.6); }
     g.beginPath(); g.rect(L / 2 - 20, -H + 6, 14, 28); inked(g, glass, 1.6);
     g.fillStyle = '#ffffff';
-    g.font = '800 12px "DM Sans", system-ui, sans-serif';
+    // The livery sits on the panel between the windows and the stripe.
+    g.font = '800 10px "DM Sans", system-ui, sans-serif';
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    label('CoFee', -6, -7.5);
-    g.save(); g.translate(-38, -12.5); g.scale(0.36 * dir, 0.36); for (const p of LOGO_PATHS) g.fill(p); g.restore();
+    label('CoFee', 2, -17.5);
+    g.save(); g.translate(-27 * dir, -22.5); g.scale(0.34 * dir, 0.34); for (const p of LOGO_PATHS) g.fill(p); g.restore();
   } else if (kind === 'van') {
     g.beginPath();
     g.moveTo(-L / 2, -6); g.lineTo(-L / 2, -H + 4); g.quadraticCurveTo(-L / 2, -H, -L / 2 + 4, -H);
