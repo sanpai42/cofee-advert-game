@@ -1,5 +1,6 @@
 // A following camera: it leads slightly in the direction Latte is moving,
-// eases toward its target, and never shows past the playground's edge.
+// eases toward its target, and never shows past the playground's edge,
+// except a strip of street above the top one, under the HUD.
 
 import { CONFIG } from './config.js';
 import { clamp } from './collision.js';
@@ -20,6 +21,9 @@ export class Camera {
     // < 1 zooms out (lookouts from the dome, the slide, the see-saw flight).
     this.zoomTarget = 1;
     this.zoomK = 1;
+    // CSS px the HUD covers at the top: the view may rise past the world's
+    // top edge by that much (plus a peek at the street), so it hides no play.
+    this.topInset = 0;
   }
 
   resize(cssW, cssH) {
@@ -46,9 +50,11 @@ export class Camera {
     const { w, h } = CONFIG.world;
     const hw = this.viewW / 2;
     const hh = this.viewH / 2;
+    const { street } = CONFIG.world;
+    const above = Math.min(street, this.topInset / this.zoom + CONFIG.camera.streetPeek);
     return {
       x: hw * 2 >= w ? w / 2 : clamp(cx, hw, w - hw),
-      y: hh * 2 >= h ? h / 2 : clamp(cy, hh, h - hh)
+      y: hh * 2 >= h + above ? (h - above) / 2 : clamp(cy, hh - above, h - hh)
     };
   }
 

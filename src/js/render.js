@@ -160,17 +160,16 @@ export function paintGround(maxPixels = 7e6) {
   paintSandbox(ctx, rand);
   paintCourt(ctx);
 
-  // Hedge fence around the whole playground, inked on its inner edge.
+  // Hedge fence around the playground, inked on its inner edge. The top
+  // side is an iron railing onto the street instead (street.js).
   ctx.fillStyle = '#2f7a46';
-  ctx.fillRect(0, 0, W, WALL);
   ctx.fillRect(0, H - WALL, W, WALL);
   ctx.fillRect(0, 0, WALL, H);
   ctx.fillRect(W - WALL, 0, WALL, H);
   const scallop = (x, y) => { ctx.beginPath(); ctx.arc(x, y, 13, 0, TAU); inked(ctx, '#4fa565', 2); };
-  for (let x = 0; x <= W; x += 22) { scallop(x, WALL); scallop(x, H - WALL); }
+  for (let x = 0; x <= W; x += 22) scallop(x, H - WALL);
   for (let y = 0; y <= H; y += 22) { scallop(WALL, y); scallop(W - WALL, y); }
   ctx.fillStyle = '#2f7a46';
-  ctx.fillRect(0, 0, W, WALL - 6);
   ctx.fillRect(0, H - WALL + 6, W, WALL);
   ctx.fillRect(0, 0, WALL - 6, H);
   ctx.fillRect(W - WALL + 6, 0, WALL, H);

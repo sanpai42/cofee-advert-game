@@ -13,6 +13,7 @@ import { Player } from './player.js';
 import { Endcard } from './endcard.js';
 import { Board, onSwipe } from './leaderboard.js';
 import { paintGround, buildProps } from './render.js';
+import { paintStreet, drawStreet } from './street.js';
 import { createStudents, updateStudents, drawStudent, remaining, bonkable, bonk, sortKey, stun } from './students.js';
 import { Interactions } from './interact.js';
 import { SIGHT_BLOCKERS, SOLIDS, PLAYER_START, SWINGS, SEESAW, SLIDE, MERRY, COURT, bushAt } from './world.js';
@@ -37,6 +38,7 @@ const fog = new Fog();
 const fx = new FX();
 const audio = new Audio();
 const ground = paintGround(weakDevice ? 3.5e6 : 6e6);
+const street = paintStreet(ground.scale);
 const player = new Player(PLAYER_START.x, PLAYER_START.y);
 
 const scene = {
@@ -884,9 +886,9 @@ const playerItem = { y: 0, draw: () => player.draw(ctx, scene.time) };
 
 function render(t) {
   const scale = dpr * camera.zoom;
-  // The ground image covers the whole view except near the world's edge;
+  // The ground and street cover the whole view except past the world's edge;
   // only then is a background fill (one more full-screen pass) needed.
-  if (camera.left < 0 || camera.top < 0 || camera.left + camera.viewW > WORLD_W || camera.top + camera.viewH > WORLD_H) {
+  if (camera.left < 0 || camera.top < -CONFIG.world.street || camera.left + camera.viewW > WORLD_W || camera.top + camera.viewH > WORLD_H) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = '#3f8a52';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -897,7 +899,8 @@ function render(t) {
   // Ground: just the slice in view.
   const gx = Math.max(0, camera.left), gy = Math.max(0, camera.top);
   const gw = Math.min(WORLD_W - gx, camera.viewW), gh = Math.min(WORLD_H - gy, camera.viewH);
-  ctx.drawImage(ground.canvas, gx * ground.scale, gy * ground.scale, gw * ground.scale, gh * ground.scale, gx, gy, gw, gh);
+  if (gh > 0) ctx.drawImage(ground.canvas, gx * ground.scale, gy * ground.scale, gw * ground.scale, gh * ground.scale, gx, gy, gw, gh);
+  drawStreet(ctx, street, camera, scene.time);
 
   drawGroundMarkers(t);
   drawDigSpot(t);
@@ -1156,6 +1159,8 @@ function drawStorm(t) {
 // (reading layout mid-frame forces the browser to recompute it).
 let giveupBottom = 200;
 function measureHud() {
+  const bar = document.getElementById('hud');
+  if (bar) camera.topInset = bar.offsetTop + bar.offsetHeight;
   const r = document.getElementById('giveup')?.getBoundingClientRect();
   if (r && r.bottom > 0) giveupBottom = r.bottom;
 }
